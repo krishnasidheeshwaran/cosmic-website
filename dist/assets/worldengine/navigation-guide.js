@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const panel=$('navigation-guide'),play=$('play'),kinds=['orbit','zoom','pan','play'];
-let touch=(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0),step=0,opened=false,lastGesture=0;
+let touch=(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0),step=0,opened=false,lastGesture=0,pending=true;
 const practiced=new Set(),pointers=new Map();
 const icons=[
  '<ellipse cx="60" cy="32" rx="42" ry="17"/><path d="m94 14 8 8-12 3M50 42V18l20 19-12-1-4 12z"/>',
@@ -38,8 +38,14 @@ function render(){
  if(opened)(step===3?[play]:[$('native'),$('rf')]).forEach(e=>e.classList.add('guide-target'));
  feedback();
 }
-function open(){opened=true;step=0;practiced.clear();panel.hidden=false;render();}
-function close(){opened=false;panel.hidden=true;document.querySelectorAll('.guide-target').forEach(e=>e.classList.remove('guide-target'));}
+function isReady(){return !play.disabled&&$('connection-indicator').dataset.connection==='live';}
+function readiness(){
+ if(pending&&isReady())open();
+ else if(opened){panel.hidden=!isReady();document.querySelectorAll('.guide-target').forEach(e=>e.classList.remove('guide-target'));if(isReady())render();}
+ feedback();
+}
+function open(){if(!isReady()){pending=true;return;}pending=false;opened=true;step=0;practiced.clear();panel.hidden=false;render();}
+function close(){pending=false;opened=false;panel.hidden=true;document.querySelectorAll('.guide-target').forEach(e=>e.classList.remove('guide-target'));}
 $('guide-next').onclick=()=>{if(step===3){if(!play.disabled){close();if(play.textContent==='Play')play.click();}}else{step++;render();}};
 $('guide-back').onclick=()=>{step=Math.max(0,step-1);render();};
 $('guide-dismiss').onclick=close;$('gesture-hints').onclick=open;
@@ -53,8 +59,8 @@ document.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if
 for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>pointers.delete(e.pointerId),true);
 document.addEventListener('wheel',e=>{if(e.target.closest('.scene'))lastGesture=performance.now();},{capture:true,passive:true});
 document.addEventListener('worldengine:view-change',e=>{if(opened&&e.detail.kind===kinds[step]&&performance.now()-lastGesture<500&&lastGesture>0&&!play.disabled&&$('connection-indicator').dataset.connection==='live'){practiced.add(step);feedback();$('guide-progress').children[step].classList.add('complete');}});
-new MutationObserver(feedback).observe(play,{attributes:true,attributeFilter:['disabled']});
-new MutationObserver(feedback).observe($('connection-indicator'),{attributes:true,attributeFilter:['data-connection']});
+new MutationObserver(readiness).observe(play,{attributes:true,attributeFilter:['disabled']});
+new MutationObserver(readiness).observe($('connection-indicator'),{attributes:true,attributeFilter:['data-connection']});
 addEventListener('resize',position);addEventListener('scroll',position,{passive:true});
-addEventListener('pageshow',e=>{if(e.persisted)open();});
-open();
+addEventListener('pageshow',e=>{if(e.persisted){close();pending=true;readiness();}});
+render();readiness();
