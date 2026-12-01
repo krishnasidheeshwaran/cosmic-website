@@ -24,7 +24,7 @@ try{
  renderer.domElement.setAttribute('aria-label','RF view. Drag to orbit, scroll to zoom, right-drag to pan.');renderer.domElement.tabIndex=0;
  const controls=[new OrbitControls(camera,$('native')),new OrbitControls(camera,renderer.domElement)];
  controls[1].target=controls[0].target;
- for(const control of controls){control.enableDamping=false;control.minDistance=4;control.maxDistance=450;control.maxPolarAngle=Math.PI*.48;control.addEventListener('change',()=>{dirty=true;});}
+ for(const control of controls){control.enableDamping=false;control.minPolarAngle=Math.PI/180;control.minDistance=4;control.maxDistance=450;control.maxPolarAngle=Math.PI*.48;control.addEventListener('change',()=>{dirty=true;});}
  scene.add(new THREE.HemisphereLight(0xffffff,0x687689,3));
  for(const values of Object.values(sketch.layers)){
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(values,3));
@@ -93,7 +93,7 @@ try{
  function sendState(){
   if(dc?.readyState!=='open'||dc.bufferedAmount>4096)return;
   const direction=new THREE.Vector3();camera.getWorldDirection(direction);
-  dc.send(JSON.stringify({seq:++serial,index,camera:{position:[camera.position.x,-camera.position.y,camera.position.z],yaw:-Math.atan2(direction.y,direction.x)*180/Math.PI,pitch:Math.asin(direction.z)*180/Math.PI}}));
+  dc.send(JSON.stringify({seq:++serial,index,camera:{position:[camera.position.x,-camera.position.y,camera.position.z],yaw:-Math.atan2(direction.y,direction.x)*180/Math.PI,pitch:Math.max(-89,Math.min(89,Math.asin(direction.z)*180/Math.PI))}}));
   dirty=false;
  }
  async function connect(){
