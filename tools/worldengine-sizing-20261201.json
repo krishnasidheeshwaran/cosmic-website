@@ -1,0 +1,251 @@
+{
+  "sample_count": 30,
+  "duration_s": 65.48725142999865,
+  "processes": {
+    "public_carla": {
+      "cpu_cores": {
+        "mean": 1.964395768452776,
+        "p95": 1.9815128293147568,
+        "peak": 2.0630599797583917
+      },
+      "rss_mib": {
+        "mean": 3762.9075520833335,
+        "p95": 3780.18359375,
+        "peak": 3780.18359375
+      },
+      "pss_mib": {
+        "mean": 3762.2200520833335,
+        "p95": 3779.49609375,
+        "peak": 3779.49609375
+      }
+    },
+    "public_renderer": {
+      "cpu_cores": {
+        "mean": 0.9582406130122464,
+        "p95": 1.092432336831931,
+        "peak": 1.1464435815733376
+      },
+      "rss_mib": {
+        "mean": 1595.8975260416667,
+        "p95": 1618.8671875,
+        "peak": 1618.8671875
+      },
+      "pss_mib": {
+        "mean": 1584.3194986979167,
+        "p95": 1607.29296875,
+        "peak": 1607.29296875
+      }
+    },
+    "gateway": {
+      "cpu_cores": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "peak": 0.0
+      },
+      "rss_mib": {
+        "mean": 37.68203125,
+        "p95": 37.68359375,
+        "peak": 37.68359375
+      },
+      "pss_mib": {
+        "mean": 26.52890625,
+        "p95": 26.5341796875,
+        "peak": 26.5341796875
+      }
+    }
+  },
+  "gpu": {
+    "public_carla": {
+      "sm_percent": {
+        "mean": 23.666666666666668,
+        "p95": 25.0,
+        "peak": 25.0
+      },
+      "encoder_percent": null,
+      "vram_mib": {
+        "mean": 5719.0,
+        "p95": 5719.0,
+        "peak": 5719.0
+      }
+    },
+    "public_renderer": {
+      "sm_percent": null,
+      "encoder_percent": null,
+      "vram_mib": null
+    },
+    "gateway": {
+      "sm_percent": null,
+      "encoder_percent": null,
+      "vram_mib": null
+    }
+  },
+  "public_total_cpu_cores": {
+    "mean": 2.9226363814650225,
+    "p95": 3.056974522395236,
+    "peak": 3.118326541879478
+  },
+  "public_total_pss_mib": {
+    "mean": 5373.06845703125,
+    "p95": 5413.0732421875,
+    "peak": 5413.2451171875
+  },
+  "host_used_mib": {
+    "mean": 8703.213671875,
+    "p95": 8740.01953125,
+    "peak": 8776.33203125
+  },
+  "renderer_cgroup_mib": {
+    "mean": 2516.1907552083335,
+    "p95": 2538.98046875,
+    "peak": 2539.2109375
+  },
+  "cpu_affinity": "0,1,4,5",
+  "web_stream_four_vcpu": [
+    {
+      "phase": "paused",
+      "seconds": 25.01870000000298,
+      "fps": 14.86887807919499,
+      "mbps": 0.6711904295586102,
+      "before": {
+        "time": 8658,
+        "frames": 9,
+        "bytes": 62781,
+        "framesDropped": 0,
+        "jitter": 0.007,
+        "freezeCount": 0,
+        "peers": 1
+      },
+      "after": {
+        "time": 33676.70000000298,
+        "frames": 381,
+        "bytes": 2161820,
+        "framesDropped": 0,
+        "jitter": 0.016,
+        "freezeCount": 1,
+        "peers": 1
+      }
+    },
+    {
+      "phase": "playback",
+      "seconds": 25.01890000000596,
+      "fps": 12.870270075819612,
+      "mbps": 1.3248556890987255,
+      "before": {
+        "time": 33751.29999999702,
+        "frames": 382,
+        "bytes": 2179993,
+        "framesDropped": 0,
+        "jitter": 0.016,
+        "freezeCount": 1,
+        "peers": 1
+      },
+      "after": {
+        "time": 58770.20000000298,
+        "frames": 704,
+        "bytes": 6323297,
+        "framesDropped": 45,
+        "jitter": 0.017,
+        "freezeCount": 6,
+        "peers": 1
+      }
+    },
+    {
+      "phase": "navigation",
+      "seconds": 21.59179999999702,
+      "fps": 14.866754971796901,
+      "mbps": 1.3355596105930947,
+      "before": {
+        "time": 58773,
+        "frames": 704,
+        "bytes": 6323297,
+        "framesDropped": 45,
+        "jitter": 0.017,
+        "freezeCount": 6,
+        "peers": 1
+      },
+      "after": {
+        "time": 80364.79999999702,
+        "frames": 1025,
+        "bytes": 9927939,
+        "framesDropped": 45,
+        "jitter": 0.013,
+        "freezeCount": 8,
+        "peers": 1
+      }
+    }
+  ],
+  "web_stream_unrestricted": [
+    {
+      "phase": "paused",
+      "seconds": 25.01410000000894,
+      "fps": 14.871612410595105,
+      "mbps": 0.7369258138407302,
+      "before": {
+        "time": 9210.39999999106,
+        "frames": 10,
+        "bytes": 66062,
+        "framesDropped": 0,
+        "jitter": 0.004,
+        "freezeCount": 0,
+        "peers": 1
+      },
+      "after": {
+        "time": 34224.5,
+        "frames": 382,
+        "bytes": 2370254,
+        "framesDropped": 0,
+        "jitter": 0.007,
+        "freezeCount": 2,
+        "peers": 1
+      }
+    },
+    {
+      "phase": "playback",
+      "seconds": 25.01920000000298,
+      "fps": 14.868580929844109,
+      "mbps": 1.4226450086332003,
+      "before": {
+        "time": 34308.19999998808,
+        "frames": 383,
+        "bytes": 2389683,
+        "framesDropped": 0,
+        "jitter": 0.006,
+        "freezeCount": 2,
+        "peers": 1
+      },
+      "after": {
+        "time": 59327.39999999106,
+        "frames": 755,
+        "bytes": 6838863,
+        "framesDropped": 0,
+        "jitter": 0.003,
+        "freezeCount": 2,
+        "peers": 1
+      }
+    },
+    {
+      "phase": "navigation",
+      "seconds": 21.61709999999404,
+      "fps": 14.849355371446148,
+      "mbps": 1.4363369739700775,
+      "before": {
+        "time": 59330.09999999404,
+        "frames": 755,
+        "bytes": 6838863,
+        "framesDropped": 0,
+        "jitter": 0.003,
+        "freezeCount": 2,
+        "peers": 1
+      },
+      "after": {
+        "time": 80947.19999998808,
+        "frames": 1076,
+        "bytes": 10720043,
+        "framesDropped": 0,
+        "jitter": 0.003,
+        "freezeCount": 3,
+        "peers": 1
+      }
+    }
+  ]
+}

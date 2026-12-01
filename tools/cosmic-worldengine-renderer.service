@@ -6,6 +6,7 @@ Requires=docker.service
 User=ubuntu
 WorkingDirectory=/home/ubuntu/cosmic-demo-bridge
 Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/bin/sh -c '/usr/bin/docker update --cpuset-cpus "$(cat /sys/devices/system/cpu/online)" carla_worldengine'
 ExecStartPre=/usr/bin/docker start carla_worldengine
 ExecStart=/home/ubuntu/cosmic-demo-bridge/rtc-venv/bin/python /home/ubuntu/cosmic-demo-bridge/native_worldengine_renderer.py
 Restart=on-failure

@@ -21,7 +21,7 @@ CARLA uses the recorded actor blueprints, positions and rotations. ClearNoon lig
 - EC2 host is cosmic-compute, currently 34.231.145.179.
 - carla_worldengine is the dedicated Docker container on RPC port 2100.
 - cosmic-worldengine-renderer.service runs the renderer on loopback port 5001.
-- cosmic-camera-gateway.service runs the existing camera bridge on port 5000 and forwards only the bounded worldengine render route to port 5001.
+- cosmic-camera-gateway.service runs the website-only tools/worldengine-gateway.py on port 5000, forwarding bounded offer/render requests to port 5001. It no longer starts the old internal CARLA or capture process.
 - api/worldengine-render.js proxies requests from the HTTPS website to the camera gateway. The current upstream hop uses HTTP and carries public replay requests and images.
 - Both services are enabled for EC2 startup and restart on process failure. Their ExecStartPre commands start their corresponding CARLA containers.
 - tools/native-worldengine-renderer.py, both service files and tools/install-worldengine-proxy.py preserve the deployed setup.
@@ -56,3 +56,15 @@ Verification: live WebRTC keyboard movement, all four guide steps, three desktop
 Remote output: `/home/ubuntu/cosmic-data/FSD/worldengine-full-600-v1`. Source hashes and numerical guard provenance are in `tools/worldengine-600-provenance.json`. The original three-minute assets remain available. Full replay includes intervals used during model training and selection and is presentation data, not an independent test. Existing three-minute benchmark scores do not describe this new continuous stream.
 
 WebRTC offers identify the new replay as `600-v1`. The renderer maps legacy client indices to the original 420–600 s interval during deployment, avoiding silent frame mismatches. Camera and playback remain shared across simultaneous visitors. Native startup verifies all requested actor records and horizontal positions against the capture audit before serving.
+
+## Isolated hosting measurement — 2026-12-01
+
+Stopped the unrelated carla_server, dynamic_rf_stream.py, the gateway-owned old capture process, and both browser-export editor containers. Only carla_worldengine, the native replay renderer, and website-only signaling gateway remain active (in addition to ordinary OS services). The old gateway service definition is backed up at `/home/ubuntu/cosmic-demo-bridge/cosmic-camera-gateway.before-website-only.service`. No captured data was removed. Old carla_server has restart policy no.
+
+A 65.5-second, 30-sample measurement on g6.2xlarge restricted all website services to logical CPUs 0,1,4,5 (two physical cores with SMT). Two WebRTC peers were connected during the measurement. The combined process CPU averaged 2.923 logical CPU equivalents, with a 3.118 peak. Combined proportional resident memory peaked at 5,413 MiB; host MemTotal minus MemAvailable peaked at 8,776 MiB. Public CARLA GPU allocation stayed at 5,719 MiB; sampled L4 SM activity averaged 23.7%, peaking at 25%. SM percentage is not a portable whole-GPU performance requirement.
+
+Browser checks at 1280x720 native video: four-CPU restriction gave 14.87 FPS paused, 12.87 FPS playback (45 additional decoded-frame drops), and 14.87 FPS navigation. Removing restrictions gave approximately 14.87 FPS playback and 14.85 FPS navigation with no additional decoded-frame drops. Browser/network and the other connected viewer remain potential confounders; this is a short sizing experiment, not a sustained multi-user benchmark or a test on a different GPU. No GPU-memory or host-RAM limit was imposed.
+
+Practical trial envelope: 4 vCPUs, 16 GiB RAM and GPU memory comfortably above 6 GiB. g4dn.xlarge (T4 16 GiB) is a lower-tier candidate requiring an actual performance test; g6.xlarge preserves L4 hardware but may show the four-vCPU playback reduction. Two vCPUs/8 GiB RAM and 3 GiB fractional GPUs are not supported by these measurements for the unchanged scene. Keep g6.2xlarge if preserving the currently observed 15 FPS is required before another-instance testing.
+
+CPU restrictions were restored to all eight CPUs. Docker retains an explicit CPU list; renderer startup now refreshes it from `/sys/devices/system/cpu/online` before starting the container, so a later resize does not retain an invalid CPU affinity. Both website services remain enabled. Recheck memory and performance on the replacement instance before continuous hosting.

@@ -1,13 +1,11 @@
 [Unit]
-Description=Cosmic camera bridge and world engine gateway
-After=docker.service network-online.target
-Requires=docker.service
+Description=Cosmic website WebRTC signaling gateway
+After=network-online.target cosmic-worldengine-renderer.service
 [Service]
 User=ubuntu
 WorkingDirectory=/home/ubuntu/cosmic-demo-bridge
 Environment=PYTHONUNBUFFERED=1
-ExecStartPre=/usr/bin/docker start carla_server
-ExecStart=/home/ubuntu/cosmic-demo-bridge/rtc-venv/bin/python /home/ubuntu/cosmic-demo-bridge/rtc_bridge.py
+ExecStart=/home/ubuntu/cosmic-demo-bridge/rtc-venv/bin/python /home/ubuntu/cosmic-demo-bridge/worldengine_gateway.py
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30
