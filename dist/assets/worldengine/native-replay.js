@@ -31,7 +31,15 @@ try{
  renderer.domElement.setAttribute('aria-label','RF view. Drag to orbit, scroll to zoom, right-drag or WASD to pan.');renderer.domElement.tabIndex=0;
  const controls=[new OrbitControls(camera,$('native')),new OrbitControls(camera,renderer.domElement)];
  controls[1].target=controls[0].target;
- for(const control of controls){control.enableDamping=false;control.minPolarAngle=Math.PI/180;control.minDistance=4;control.maxDistance=450;control.maxPolarAngle=Math.PI*.48;control.addEventListener('change',()=>{dirty=true;});}
+ const previousView={target:controls[0].target.clone(),distance:camera.position.distanceTo(controls[0].target)};
+ function viewChanged(){
+  dirty=true;
+  const distance=camera.position.distanceTo(controls[0].target);
+  const kind=previousView.target.distanceToSquared(controls[0].target)>1e-8?'pan':Math.abs(distance-previousView.distance)>1e-6?'zoom':'orbit';
+  previousView.target.copy(controls[0].target);previousView.distance=distance;
+  document.dispatchEvent(new CustomEvent('worldengine:view-change',{detail:{kind}}));
+ }
+ for(const control of controls){control.enableDamping=false;control.minPolarAngle=Math.PI/180;control.minDistance=4;control.maxDistance=450;control.maxPolarAngle=Math.PI*.48;control.addEventListener('change',viewChanged);}
  const panKeys=new Set();
  const isEditing=element=>element?.closest('input,select,textarea,button,[contenteditable="true"]');
  document.addEventListener('keydown',event=>{

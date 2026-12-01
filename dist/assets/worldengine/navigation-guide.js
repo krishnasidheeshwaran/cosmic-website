@@ -1,71 +1,60 @@
 const $=id=>document.getElementById(id);
-const panel=$('navigation-guide'),play=$('play');
-const storageKey='cosmic-worldengine-navigation-v2';
-let touch=matchMedia('(pointer: coarse)').matches,step=0,opened=false,automatic=false;
-let seen=false;
-try{seen=localStorage.getItem(storageKey)==='done';}catch{}
-function updateCopy(){
- $('gesture-hints').textContent=touch
-  ?'One finger to orbit · Pinch to zoom · Two fingers to pan'
-  :'Drag to orbit · Scroll to zoom · Right-drag or WASD to pan';
- const steps=touch?[
-  ['Explore the world','Drag with one finger to orbit. Both views move together.'],
-  ['Move closer','Pinch to zoom in / out.'],
-  ['Explore your surroundings','Drag with two fingers to pan around the environment.'],
-  ['Start the motion','Tap Play when you’re ready to start actor motion and see inferences from Cosmic World Engine on the right panel.']
- ]:[
-  ['Explore the world','Click and drag on any panel to orbit.'],
-  ['Move closer','Scroll to zoom in / out.'],
-  ['Explore your surroundings','Hold right click and drag to pan, or use WASD to pan around the environment.'],
-  ['Start the motion','Press Play when you’re ready to start actor motion and see inferences from Cosmic World Engine on the right panel.']
- ];
- $('guide-title').textContent=steps[step][0];$('guide-copy').textContent=steps[step][1];
- $('guide-next').textContent=step===3?'Got it':'Next';
-}
-function target(){return step===3?play:$('native');}
+const panel=$('navigation-guide'),play=$('play'),kinds=['orbit','zoom','pan','play'];
+let touch=(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0),step=0,opened=false,lastGesture=0;
+const practiced=new Set(),pointers=new Map();
+const icons=[
+ '<ellipse cx="60" cy="32" rx="42" ry="17"/><path d="m94 14 8 8-12 3M50 42V18l20 19-12-1-4 12z"/>',
+ '<rect x="43" y="8" width="34" height="48" rx="16"/><path class="demo-motion" d="M60 17v16m-5-11 5-5 5 5M27 39V19m-5 5 5-5 5 5M93 25v20m-5-5 5 5 5-5"/>',
+ '<path class="demo-motion" d="M60 9v46M37 32h46M54 15l6-6 6 6M54 49l6 6 6-6M43 26l-6 6 6 6M77 26l6 6-6 6"/>',
+ '<circle cx="60" cy="32" r="24"/><path class="demo-motion" d="m54 20 18 12-18 12z"/>'
+];
 function position(){
  if(!opened)return;
- const bounds=target().getBoundingClientRect();
- const height=panel.offsetHeight,width=panel.offsetWidth;
- let top=bounds.bottom+14;
- const above=top+height>innerHeight-12;
- if(above)top=bounds.top-height-14;
- panel.style.top=Math.max(12,Math.min(innerHeight-height-12,top))+'px';
- const left=Math.max(12,Math.min(innerWidth-width-12,bounds.left+Math.min(bounds.width/2,180)-width/2));
- panel.style.left=left+'px';
- panel.style.setProperty('--pointer-left',Math.max(20,Math.min(width-20,bounds.left+bounds.width/2-left))+'px');
- panel.classList.toggle('above',above);
+ const bounds=(step===3?play:$('native')).getBoundingClientRect();
+ const width=panel.offsetWidth,height=panel.offsetHeight;
+ panel.style.left=Math.max(12,Math.min(innerWidth-width-12,bounds.left+16))+'px';
+ panel.style.top=Math.max(12,Math.min(innerHeight-height-12,step===3?bounds.top-height-14:innerWidth<=850?bounds.bottom+14:bounds.top+16))+'px';
 }
-function showStep(){
- document.querySelectorAll('.guide-target').forEach(e=>e.classList.remove('guide-target'));
- target().classList.add('guide-target');
- updateCopy();
- target().scrollIntoView({block:'nearest',behavior:'smooth'});
+function feedback(){
+ const ready=!play.disabled&&$('connection-indicator').dataset.connection==='live';
+ $('guide-next').disabled=step===3&&!ready;
+ $('guide-feedback').classList.toggle('success',practiced.has(step));
+ $('guide-feedback').textContent=practiced.has(step)?'✓ Tried it — both views move together.':!ready?($('connection-indicator').dataset.connection==='failed'?'Reconnecting… Explore these tips while the views return.':'Connecting the views… You can explore these tips while you wait.'):step===3?'You control when motion starts.':'Try it in either panel, then select Next.';
  position();
 }
-function open(fromHelp=false){
- opened=true;step=0;panel.hidden=false;showStep();
-
-}
-function close(){
- opened=false;seen=true;panel.hidden=true;
+function render(){
+ const steps=touch?[
+ ['Explore the world','Drag with one finger on any panel to orbit.'],['Move closer','Pinch to zoom in / out.'],['Explore your surroundings','Drag with two fingers to pan around the environment.'],['Start the motion','Tap Play when you’re ready to start actor motion and see inferences from Cosmic World Engine on the right panel.']
+ ]:[
+ ['Explore the world','Click and drag on any panel to orbit.'],['Move closer','Scroll to zoom in / out.'],['Explore your surroundings','Hold right click and drag to pan, or use WASD to pan around the environment.'],['Start the motion','Press Play when you’re ready to start actor motion and see inferences from Cosmic World Engine on the right panel.']
+ ];
+ $('gesture-hints').textContent=touch?'One finger to orbit · Pinch to zoom · Two fingers to pan':'Drag to orbit · Scroll to zoom · Right-drag or WASD to pan';
+ $('guide-title').textContent=steps[step][0];$('guide-copy').textContent=steps[step][1];
+ $('guide-count').textContent=`Explore · ${step+1} / 4`;
+ $('guide-progress').replaceChildren(...steps.map((s,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`Step ${i+1}: ${s[0]}`);if(i===step)b.setAttribute('aria-current','step');b.classList.toggle('complete',practiced.has(i));b.onclick=()=>{step=i;render();};return b;}));
+ $('guide-demo').innerHTML=`<svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[step]}</svg><span>${touch?['One finger','Pinch','Two fingers','Ready?'][step]:['Click + drag','Scroll', 'W A S D','Ready?'][step]}</span>`;
+ $('guide-next').textContent=step===3?'Play':'Next';$('guide-back').disabled=step===0;
  document.querySelectorAll('.guide-target').forEach(e=>e.classList.remove('guide-target'));
- try{localStorage.setItem(storageKey,'done');}catch{}
+ if(opened)(step===3?[play]:[$('native'),$('rf')]).forEach(e=>e.classList.add('guide-target'));
+ feedback();
 }
-$('guide-next').onclick=()=>{if(step===3){close();play.focus();}else{step++;showStep();}};
-$('guide-dismiss').onclick=()=>{close();play.focus();};
-
-play.addEventListener('click',()=>{if(opened)close();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened)close();});
+function open(){opened=true;step=0;practiced.clear();panel.hidden=false;render();}
+function close(){opened=false;panel.hidden=true;document.querySelectorAll('.guide-target').forEach(e=>e.classList.remove('guide-target'));}
+$('guide-next').onclick=()=>{if(step===3){if(!play.disabled){close();if(play.textContent==='Play')play.click();}}else{step++;render();}};
+$('guide-back').onclick=()=>{step=Math.max(0,step-1);render();};
+$('guide-dismiss').onclick=close;$('gesture-hints').onclick=open;
+play.addEventListener('click',close);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(/^[wasd]$/i.test(e.key)&&!e.target.closest('button,input,select,textarea,[contenteditable]'))lastGesture=performance.now();},true);
 document.addEventListener('pointerdown',e=>{
- if(!['touch','mouse'].includes(e.pointerType))return;
- const next=e.pointerType==='touch';
- if(next!==touch){touch=next;updateCopy();position();}
-},{passive:true});
+ const next=e.pointerType==='touch';if(next!==touch&&e.target.closest('.scene')){touch=next;render();}
+ if(e.target.closest('.scene'))pointers.set(e.pointerId,[e.clientX,e.clientY]);
+},true);
+document.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if(p&&Math.hypot(e.clientX-p[0],e.clientY-p[1])>3){lastGesture=performance.now();pointers.set(e.pointerId,[e.clientX,e.clientY]);}},true);
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>pointers.delete(e.pointerId),true);
+document.addEventListener('wheel',e=>{if(e.target.closest('.scene'))lastGesture=performance.now();},{capture:true,passive:true});
+document.addEventListener('worldengine:view-change',e=>{if(opened&&e.detail.kind===kinds[step]&&performance.now()-lastGesture<500&&lastGesture>0&&!play.disabled&&$('connection-indicator').dataset.connection==='live'){practiced.add(step);feedback();$('guide-progress').children[step].classList.add('complete');}});
+new MutationObserver(feedback).observe(play,{attributes:true,attributeFilter:['disabled']});
+new MutationObserver(feedback).observe($('connection-indicator'),{attributes:true,attributeFilter:['data-connection']});
 addEventListener('resize',position);addEventListener('scroll',position,{passive:true});
-const ready=new MutationObserver(()=>{
- if(!play.disabled&&!seen&&!automatic){automatic=true;open();}
-});
-ready.observe(play,{attributes:true,attributeFilter:['disabled']});
-updateCopy();
-if(!play.disabled&&!seen){automatic=true;open();}
+addEventListener('pageshow',e=>{if(e.persisted)open();});
+open();
