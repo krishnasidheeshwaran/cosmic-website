@@ -47,6 +47,8 @@ settings=world.get_settings()
 settings.synchronous_mode=True
 settings.fixed_delta_seconds=.05
 world.apply_settings(settings)
+world.tick()
+world.tick()
 world.set_weather(carla.WeatherParameters.ClearNoon)
 library=world.get_blueprint_library()
 actors={}
@@ -54,7 +56,7 @@ for index,row in enumerate(records[min(records)]):
     blueprint=library.find(metadata[row['actor_id']]['type_id'])
     if blueprint.has_attribute('is_invincible'):
         blueprint.set_attribute('is_invincible','true')
-    actor=world.spawn_actor(blueprint,carla.Transform(carla.Location(0,0,100+index*5)))
+    actor=world.spawn_actor(blueprint,carla.Transform(carla.Location(-500,-500,100+index*5)))
     actor.set_simulate_physics(False)
     actors[row['actor_id']]=actor
 camera_blueprint=library.find('sensor.camera.rgb')
