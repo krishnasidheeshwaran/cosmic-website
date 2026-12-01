@@ -167,6 +167,8 @@ async def stream_loop():
                 pixels=Image.frombytes('RGBA',(image.width,image.height),bytes(image.raw_data),'raw','BGRA').convert('RGB')
                 video_sequence+=1
                 latest_video=(video_sequence,pixels,metadata)
+        else:
+            previous_index=None
         await asyncio.sleep(max(.001,1/15-(time.monotonic()-started)))
 
 class ReplayVideo(VideoStreamTrack):
