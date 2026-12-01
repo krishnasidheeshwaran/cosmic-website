@@ -17,7 +17,7 @@ function position(){
 }
 function feedback(){
  const ready=!play.disabled&&$('connection-indicator').dataset.connection==='live';
- $('guide-next').disabled=step===3&&!ready;
+ $('guide-next').disabled=!ready||(step<3&&!practiced.has(step));
  $('guide-feedback').classList.toggle('success',practiced.has(step));
  $('guide-feedback').textContent=practiced.has(step)?'✓ Tried it — both views move together.':!ready?($('connection-indicator').dataset.connection==='failed'?'Reconnecting… Explore these tips while the views return.':'Connecting the views… You can explore these tips while you wait.'):step===3?'You control when motion starts.':'Try it in either panel, then select Next.';
  position();
@@ -31,7 +31,7 @@ function render(){
  $('gesture-hints').textContent=touch?'One finger to orbit · Pinch to zoom · Two fingers to pan':'Drag to orbit · Scroll to zoom · Right-drag or WASD to pan';
  $('guide-title').textContent=steps[step][0];$('guide-copy').textContent=steps[step][1];
  $('guide-count').textContent=`Explore · ${step+1} / 4`;
- $('guide-progress').replaceChildren(...steps.map((s,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`Step ${i+1}: ${s[0]}`);if(i===step)b.setAttribute('aria-current','step');b.classList.toggle('complete',practiced.has(i));b.onclick=()=>{step=i;render();};return b;}));
+ $('guide-progress').replaceChildren(...steps.map((s,i)=>{const b=document.createElement('button');b.type='button';b.disabled=i>0&&!Array.from({length:i},(_,n)=>n).every(n=>practiced.has(n));b.setAttribute('aria-label',`Step ${i+1}: ${s[0]}`);if(i===step)b.setAttribute('aria-current','step');b.classList.toggle('complete',practiced.has(i));b.onclick=()=>{step=i;render();};return b;}));
  $('guide-demo').innerHTML=`<svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[step]}</svg><span>${touch?['One finger','Pinch','Two fingers','Ready?'][step]:['Click + drag','Scroll', 'W A S D','Ready?'][step]}</span>`;
  $('guide-next').textContent=step===3?'Play':'Next';$('guide-back').disabled=step===0;
  document.querySelectorAll('.guide-target').forEach(e=>e.classList.remove('guide-target'));
@@ -46,7 +46,7 @@ function readiness(){
 }
 function open(){if(!isReady()){pending=true;return;}pending=false;opened=true;step=0;practiced.clear();panel.hidden=false;render();}
 function close(){pending=false;opened=false;panel.hidden=true;document.querySelectorAll('.guide-target').forEach(e=>e.classList.remove('guide-target'));}
-$('guide-next').onclick=()=>{if(step===3){if(!play.disabled){close();if(play.textContent==='Play')play.click();}}else{step++;render();}};
+$('guide-next').onclick=()=>{if($('guide-next').disabled)return;if(step===3){if(!play.disabled){close();if(play.textContent==='Play')play.click();}}else{step++;render();}};
 $('guide-back').onclick=()=>{step=Math.max(0,step-1);render();};
 $('guide-dismiss').onclick=close;$('gesture-hints').onclick=open;
 play.addEventListener('click',close);
@@ -58,7 +58,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if(p&&Math.hypot(e.clientX-p[0],e.clientY-p[1])>3){lastGesture=performance.now();pointers.set(e.pointerId,[e.clientX,e.clientY]);}},true);
 for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>pointers.delete(e.pointerId),true);
 document.addEventListener('wheel',e=>{if(e.target.closest('.scene'))lastGesture=performance.now();},{capture:true,passive:true});
-document.addEventListener('worldengine:view-change',e=>{if(opened&&e.detail.kind===kinds[step]&&performance.now()-lastGesture<500&&lastGesture>0&&!play.disabled&&$('connection-indicator').dataset.connection==='live'){practiced.add(step);feedback();$('guide-progress').children[step].classList.add('complete');}});
+document.addEventListener('worldengine:view-change',e=>{if(opened&&e.detail.kind===kinds[step]&&performance.now()-lastGesture<500&&lastGesture>0&&!play.disabled&&$('connection-indicator').dataset.connection==='live'){practiced.add(step);feedback();for(const [i,b] of Array.from($('guide-progress').children).entries()){b.classList.toggle('complete',practiced.has(i));b.disabled=i>0&&!Array.from({length:i},(_,n)=>n).every(n=>practiced.has(n));}}});
 new MutationObserver(readiness).observe(play,{attributes:true,attributeFilter:['disabled']});
 new MutationObserver(readiness).observe($('connection-indicator'),{attributes:true,attributeFilter:['data-connection']});
 addEventListener('resize',position);addEventListener('scroll',position,{passive:true});
