@@ -6,7 +6,7 @@ function connectionState(state){
  const indicator=$('connection-indicator');
  if(indicator.dataset.connection===state)return;
  indicator.dataset.connection=state;
- $('connection-label').textContent=state==='live'?'AWS EC2 Live':state==='failed'?'AWS EC2 connection failed':'Connecting to AWS EC2';
+ $('connection-label').textContent=state==='paused'?'AWS EC2 session paused':state==='live'?'AWS EC2 Live':state==='failed'?'AWS EC2 connection failed':'Connecting to AWS EC2';
 }
 addEventListener('offline',()=>connectionState('failed'));
 async function json(name){
@@ -101,7 +101,7 @@ try{
  document.addEventListener('visibilitychange',()=>{last=null;if(document.hidden){playing=false;$('play').textContent='Play';}});
 
  const video=$('camera-video');
- let pc,dc,serial=0,reconnectTimer,disposed=false,currentRtp=null,matched=0,lastPresentedAt=0,connectedAt=0;
+ let pc,dc,serial=0,reconnectTimer,disposed=false,currentRtp=null,matched=0,lastPresentedAt=0,connectedAt=0,backgroundTimer,hiddenAt=null;
  const metadata=new Map();
  function applyMetadata(message){
   if(!Number.isInteger(message.index)||!world.frames[message.index])return;
@@ -166,12 +166,29 @@ try{
     const timeout=setTimeout(()=>reject(Error('Camera connection timed out')),10000);
     pc.addEventListener('icegatheringstatechange',()=>{if(connection.iceGatheringState==='complete'){clearTimeout(timeout);resolve();}});
    });
-   const response=await fetch('/api/worldengine-render?action=offer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...pc.localDescription.toJSON(),replay:"600-v1",session_protocol:2}),signal:AbortSignal.timeout(25000)});
+   const response=await fetch('/api/worldengine-render?action=offer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...pc.localDescription.toJSON(),replay:"600-v1",session_protocol:3}),signal:AbortSignal.timeout(25000)});
    if(!response.ok){const failure=await response.json().catch(()=>({}));throw Error(failure.error||'Unable to connect. Retrying shortly.');}
    const answer=await response.json();if(pc!==connection)return;
    await connection.setRemoteDescription(answer);
   }catch(error){if(pc!==connection||disposed)return;connectionState('failed');$('status').textContent=error.message;$('camera-message').textContent=error.message;$('camera-message').hidden=false;reconnectTimer=setTimeout(connect,5000);}
  }
+ function releaseBackground(){
+  if(!document.hidden||hiddenAt===null)return;
+  clearTimeout(reconnectTimer);
+  const previous=pc;pc=null;dc=null;previous?.close();
+  connectionState('paused');
+ }
+ document.addEventListener('visibilitychange',()=>{
+  clearTimeout(backgroundTimer);
+  if(document.hidden){hiddenAt=performance.now();sendState();backgroundTimer=setTimeout(releaseBackground,60000);}
+  else{
+   const expired=hiddenAt!==null&&performance.now()-hiddenAt>=60000;hiddenAt=null;
+   // Browsers suspend video callbacks in hidden tabs. Allow fresh frames to arrive.
+   lastPresentedAt=performance.now();
+   if(expired||!pc||['closed','failed','disconnected'].includes(pc.connectionState))connect();
+   else{sendState();video.play().catch(()=>{});}
+  }
+ });
  const streamWatchdog=setInterval(()=>{
   if(disposed||document.hidden)return;
   if(pc&&['failed','disconnected','closed'].includes(pc.connectionState)){connectionState('failed');connect();return;}
@@ -180,7 +197,7 @@ try{
    connectionState('failed');$('camera-message').textContent='Video connection interrupted. Reconnecting…';$('camera-message').hidden=false;connect();
   }
  },2000);
- window.addEventListener('pagehide',()=>{clearInterval(streamWatchdog);disposed=true;clearTimeout(reconnectTimer);pc?.close();});
+ window.addEventListener('pagehide',()=>{clearInterval(streamWatchdog);clearTimeout(backgroundTimer);disposed=true;clearTimeout(reconnectTimer);pc?.close();});
  reset();
  function tick(now){
   if(last!==null&&!document.hidden)keyboardPan(Math.min((now-last)/1000,.05));

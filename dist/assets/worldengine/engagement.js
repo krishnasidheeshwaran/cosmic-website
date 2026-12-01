@@ -24,7 +24,7 @@ document.addEventListener('worldengine:guide',e=>{
  if(action==='shown')guide.shown++;
  if(action==='practiced'&&!guide.practiced.includes(step))guide.practiced.push(step);
  if(action==='skipped')guide.skipped++;
- if(action==='completed'){guide.completed=true;guide.practiced=[1,2,3,4];}
+ if(action==='completed'){guide.completed=true;guide.practiced=[1,2,3,4,5];}
 });
 function hide(reason){if(hiddenSent)return;hiddenSent=true;if(visibleStart!==null){visibleMs+=performance.now()-visibleStart;visibleStart=null;}counts.tab_hides++;report(reason,true);}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hide('tab hidden');else{hiddenSent=false;visibleStart=performance.now();}});

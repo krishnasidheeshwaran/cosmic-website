@@ -94,6 +94,7 @@ class Session:
         self.started=time.monotonic()
         self.last_seen=self.started
         self.heartbeat=False
+        self.lease_seconds=30
 
 
 def validate_control(body):
@@ -200,7 +201,8 @@ async def offer(request):
         return web.json_response({'error':'All three viewing sessions are busy. Retrying shortly.'},status=503,headers={'Retry-After':'5'})
     pc=RTCPeerConnection(RTCConfiguration(iceServers=[RTCIceServer(urls='stun:stun.l.google.com:19302')]))
     session=Session(pc,params.get('replay')=='600-v1')
-    session.heartbeat=params.get("session_protocol")==2
+    session.heartbeat=params.get("session_protocol") in (2,3)
+    session.lease_seconds=65 if params.get("session_protocol")==3 else 30
     sessions[pc]=session
     track=ReplayVideo(session)
     sender=pc.addTrack(track)
@@ -247,7 +249,7 @@ async def offer(request):
             await asyncio.sleep(5)
             if time.monotonic()-session.started>30 and pc.connectionState!='connected':
                 await close_session(session)
-            elif session.heartbeat and time.monotonic()-session.last_seen>30:
+            elif session.heartbeat and time.monotonic()-session.last_seen>session.lease_seconds:
                 await close_session(session)
     asyncio.create_task(expire())
     try:

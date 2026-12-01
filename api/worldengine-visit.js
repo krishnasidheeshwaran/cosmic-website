@@ -66,12 +66,12 @@ export function engagementLines(data) {
   if (!data || typeof data !== 'object') return [];
   const number = x => Number.isFinite(Number(x)) ? Math.max(0, Math.min(31536000, Math.round(Number(x)))) : 0;
   const c = data.counts || {}, g = data.guide || {};
-  const steps = Array.isArray(g.practiced) ? new Set(g.practiced.filter(x => [1,2,3,4].includes(x))).size : 0;
+  const steps = Array.isArray(g.practiced) ? new Set(g.practiced.filter(x => [1,2,3,4,5].includes(x))).size : 0;
   return [
     '', 'Cumulative engagement for this session (browser reported; do not add reports together):',
     'Total elapsed: '+number(data.elapsed_s)+' seconds',
     'Visible-tab time: '+number(data.visible_s)+' seconds (not a guarantee of attention)',
-    'Walkthrough completed: '+(g.completed===true?'Yes - 4/4':'No - '+steps+'/4'),
+    'Walkthrough completed: '+(g.completed===true?'Yes - 5/5':'No - '+steps+'/5'),
     'Guide opened: '+number(g.shown)+'; skipped: '+number(g.skipped),
     'Play clicks: '+number(c.play)+'; Pause clicks: '+number(c.pause),
     'Reset view clicks: '+number(c.reset)+'; Top view clicks: '+number(c.top),

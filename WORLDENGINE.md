@@ -96,3 +96,9 @@ The header connection indicator is now stateful: amber while initially connectin
 
 ## Engagement alert summaries
 The initial visit alert and cumulative engagement summaries share a random per-page session ID. Summaries report guide practice/completion, Play/Pause, Reset/Top view, ground-truth toggles, speed changes, elapsed time, and visible-tab time. Tab hiding or page exit sends a beacon; a visible page also sends a five-minute checkpoint. Hidden time is excluded from visible time. Duplicate visibility/pagehide sends are suppressed; repeated summaries are cumulative, not additive. No persistent visitor identifier is stored. Existing SMTP settings, fixed alerts recipient and database-backed IP rate limit apply. Browser termination and network loss can prevent exit delivery, so times are best-effort observations, not guaranteed attention or exact departure times.
+
+The walkthrough now has five steps. The fourth explains Reset view and Top view and requires trying both buttons. The fifth finishes with Done without starting playback; engagement completion is reported as 5/5.
+
+## Background-tab connection grace
+
+Protocol 3 retains the WebRTC session for 60 seconds while hidden. The client sends a heartbeat on hide and closes after that grace period. A 65-second server lease provides fallback cleanup when browser timers are suspended; legacy protocol 2 retains its 30-second lease. Returning within the grace period reuses the connection and allows video callbacks to resume before stall detection. Returning after expiry reconnects with the existing local camera and timeline. Playback pauses while hidden; visible viewers are not expired merely for watching without input. Closing the page releases the peer immediately. Network failure or device suspension can still interrupt a session.
