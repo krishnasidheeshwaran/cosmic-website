@@ -11,7 +11,7 @@ async function json(name){
  if(!r.ok)throw Error('Replay data unavailable');
  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
 }
-let dirty=true,busy=false,playing=false,index=0,displayIndex=0,elapsed=0,last=null,lastAttempt=0,objectUrl=null;
+let dirty=true,playing=false,index=0,displayIndex=0,elapsed=0,last=null,lastAttempt=0;
 try{
  const [world,truth,sketch]=await Promise.all([json('rf'),json('reference'),json('sketch')]);
  if(world.frames.some((f,i)=>f.frame!==truth.frames[i]?.frame))throw Error('Replay frame alignment failed');
@@ -69,25 +69,70 @@ try{
  $('timeline').oninput=()=>{playing=false;$('play').textContent='Play';index=Number($('timeline').value);elapsed=world.frames[index].time_s-world.frames[0].time_s;dirty=true;};
  $('play').onclick=()=>{if(index===world.frames.length-1){index=0;elapsed=0;dirty=true;}playing=!playing;$('play').textContent=playing?'Pause':'Play';};
  document.addEventListener('visibilitychange',()=>{last=null;if(document.hidden){playing=false;$('play').textContent='Play';}});
- async function requestFrame(){
-  busy=true;dirty=false;lastAttempt=performance.now();
-  const selected=index,pose=camera.clone(),direction=new THREE.Vector3();pose.getWorldDirection(direction);
-  const request={index:selected,camera:{position:[pose.position.x,-pose.position.y,pose.position.z],yaw:-Math.atan2(direction.y,direction.x)*180/Math.PI,pitch:Math.asin(direction.z)*180/Math.PI}};
-  try{
-   const response=await fetch('/api/worldengine-render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request),signal:AbortSignal.timeout(22000)});
-   if(!response.ok)throw Error(response.status===429?'Renderer busy; retrying':'CARLA unavailable; retrying');
-   const result=await response.json();
-   if(result.index!==selected||result.source_frame!==world.frames[selected].frame)throw Error('Frame alignment failed');
-   const bytes=Uint8Array.from(atob(result.jpeg),c=>c.charCodeAt(0));
-   const url=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
-   const image=new Image();image.src=url;await image.decode();
-   const previous=objectUrl;objectUrl=url;
-   $('camera-image').src=url;displayed.copy(pose);displayIndex=selected;paint();
-   if(previous)URL.revokeObjectURL(previous);
-   $('play').disabled=false;$('timeline').disabled=false;$('status').textContent='CARLA and RF frame synchronized';
-  }catch(error){$('status').textContent=error.message;dirty=true;lastAttempt=performance.now()+1000;}
-  finally{busy=false;}
+
+ const video=$('camera-video');
+ let pc,dc,serial=0,reconnectTimer,disposed=false,currentRtp=null,matched=0;
+ const metadata=new Map();
+ function applyMetadata(message){
+  if(!Number.isInteger(message.index)||!world.frames[message.index])return;
+  const pose=message.camera,yaw=pose.yaw*Math.PI/180,pitch=pose.pitch*Math.PI/180;
+  displayed.position.set(pose.position[0],-pose.position[1],pose.position[2]);
+  displayed.lookAt(displayed.position.clone().add(new THREE.Vector3(Math.cos(pitch)*Math.cos(yaw),-Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch))));
+  displayIndex=message.index;paint();
+  $('status').textContent='Camera linked · WebRTC';
+  $('status').dataset.matchedFrames=String(++matched);
+  $('play').disabled=false;$('timeline').disabled=false;
  }
+ function videoFrame(now,meta){
+  currentRtp=meta.rtpTimestamp;
+  if(metadata.has(currentRtp))applyMetadata(metadata.get(currentRtp));
+  video.dataset.rtp=String(currentRtp);
+  if(!disposed)video.requestVideoFrameCallback(videoFrame);
+ }
+ video.requestVideoFrameCallback(videoFrame);
+ function sendState(){
+  if(dc?.readyState!=='open'||dc.bufferedAmount>4096)return;
+  const direction=new THREE.Vector3();camera.getWorldDirection(direction);
+  dc.send(JSON.stringify({seq:++serial,index,camera:{position:[camera.position.x,-camera.position.y,camera.position.z],yaw:-Math.atan2(direction.y,direction.x)*180/Math.PI,pitch:Math.asin(direction.z)*180/Math.PI}}));
+  dirty=false;
+ }
+ async function connect(){
+  if(disposed)return;
+  clearTimeout(reconnectTimer);
+  if(pc)await pc.close();
+  $('status').textContent='Connecting WebRTC camera';
+  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  const connection=pc;
+  pc.addTransceiver('video',{direction:'recvonly'});
+  dc=pc.createDataChannel('controls',{ordered:false,maxRetransmits:0});
+  dc.onopen=()=>{dirty=true;sendState();};
+  dc.onmessage=event=>{
+   const message=JSON.parse(event.data);
+   if(message.type!=='frame')return;
+   metadata.set(message.rtpTimestamp,message);
+   while(metadata.size>120)metadata.delete(metadata.keys().next().value);
+   if(message.rtpTimestamp===currentRtp)applyMetadata(message);
+  };
+  pc.ontrack=e=>{video.srcObject=new MediaStream([e.track]);video.play().catch(()=>{});};
+  pc.onconnectionstatechange=()=>{
+   if(pc!==connection||disposed)return;
+   if(['failed','disconnected'].includes(pc.connectionState)){
+    $('status').textContent='Reconnecting camera…';
+    clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,3000);
+   }
+  };
+  try{
+   await pc.setLocalDescription(await pc.createOffer());
+   if(pc.iceGatheringState!=='complete')await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(Error('Camera connection timed out')),10000);
+    pc.addEventListener('icegatheringstatechange',()=>{if(connection.iceGatheringState==='complete'){clearTimeout(timeout);resolve();}});
+   });
+   const response=await fetch('/api/worldengine-render?action=offer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pc.localDescription),signal:AbortSignal.timeout(25000)});
+   if(!response.ok)throw Error('Camera unavailable');
+   await pc.setRemoteDescription(await response.json());
+  }catch(error){$('status').textContent=error.message;reconnectTimer=setTimeout(connect,5000);}
+ }
+ window.addEventListener('pagehide',()=>{disposed=true;clearTimeout(reconnectTimer);pc?.close();});
  reset();
  function tick(now){
   if(playing&&last!==null&&!document.hidden){
@@ -98,8 +143,9 @@ try{
    if(elapsed===duration){playing=false;$('play').textContent='Play';}
   }
   last=now;
-  if(dirty&&!busy&&!document.hidden&&now-lastAttempt>120)requestFrame();
+  if(dirty&&!document.hidden&&now-lastAttempt>50){sendState();lastAttempt=now;}
   requestAnimationFrame(tick);
  }
  requestAnimationFrame(tick);
+ connect();
 }catch(error){$('status').textContent=error.message;console.error(error);}

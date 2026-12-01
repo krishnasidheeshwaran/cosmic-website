@@ -6,7 +6,11 @@ The public /worldengine route uses the old Perception Engine world-view design. 
 
 The recorded comparison covers 180 seconds and 361 saved RF frames. The native renderer reads the corresponding full poses.jsonl.gz records and restores all 46 recorded actors in a dedicated CARLA world. It checks the 27 evaluated actors' horizontal positions against audit.npz before serving requests. The audit uses elevated RF sensing points, so native actor height and rotation come from the original CARLA poses.
 
-Each render request carries the selected replay index and camera pose. The server serializes requests, applies actor and camera transforms, ticks CARLA and returns an RGB image with the source-frame ID. The browser checks that ID, decodes the image, then updates the image, pencil camera and RF actors together. Camera changes from either pane use the same controls. Updates wait for native rendering and network delivery, so interaction cadence is lower than a continuous WebRTC stream.
+Video now uses a persistent WebRTC connection at a target 15 FPS. HTTPS is used once for SDP negotiation through api/worldengine-render?action=offer. Camera and replay-index updates use an unordered data channel with absolute poses and monotonically increasing sequence numbers, so obsolete controls do not queue behind newer ones.
+
+The renderer associates each CARLA camera frame with the exact actor index and camera pose used for its simulation tick. It sends metadata keyed by the encoded video RTP timestamp. The browser's requestVideoFrameCallback applies the matching pencil pose and actor frame when that video frame is presented. Missing metadata retains the previous pencil frame until a matching update arrives.
+
+This timestamp mapping uses aiortc sender internals (_next_encoded_frame and the last RTP timestamp). A future aiortc upgrade requires rerunning the synchronization checks. Connections retry after failure. Direct WebRTC media requires a usable network path; TURN relay support is still pending.
 
 Blue circles are a labelled, toggleable ground-truth evaluation overlay for the evaluated actor cohort. Teal meshes show RF detections and brown meshes show predicted tracks. Ground truth never changes the saved RF inference. RF meshes, elevations and motion-derived headings remain visual approximations.
 
@@ -22,7 +26,7 @@ CARLA uses the recorded actor blueprints, positions and rotations. ClearNoon lig
 - Both services are enabled for EC2 startup and restart on process failure. Their ExecStartPre commands start their corresponding CARLA containers.
 - tools/native-worldengine-renderer.py, both service files and tools/install-worldengine-proxy.py preserve the deployed setup.
 
-A separate CARLA world prevents replay requests from changing the old internal dashboard's actor state. Rendering is serialized, with a busy response for overlapping visitors. This first public bridge does not provide dedicated per-visitor GPU sessions. EC2 must remain running. If its public IP changes, update the API proxy destination and redeploy.
+A separate CARLA world prevents replay requests from changing the old internal dashboard's actor state. Up to three WebRTC viewers share one camera and playback state, matching the older internal bridge behavior. Concurrent control by multiple viewers can move the shared scene. This bridge does not provide isolated per-visitor sessions. EC2 must remain running. If its public IP changes, update the API proxy destination and redeploy.
 
 Check services with:
 ssh cosmic-compute 'systemctl is-active cosmic-worldengine-renderer cosmic-camera-gateway'
@@ -34,3 +38,7 @@ Local browser checks confirmed native 1280×720 camera output, playback across s
 ## Visitor alerts
 
 SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD and SMTP_FROM are configured through Vercel environment variables. DATABASE_URL supplies notification rate limiting. Recipient remains alerts@cosmicperception.com. The page retains its visit notice and remains absent from site navigation with noindex metadata.
+
+## WebRTC verification
+
+A local Chrome test measured approximately 14.4 decoded video frames per second while dragging the camera. Only one HTTP signaling request was made. Subsequent navigation used the persistent data channel. Frame metadata matched the video RTP timestamps. The renderer now uses the existing rtc-venv environment with numpy added.
