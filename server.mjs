@@ -2,6 +2,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import worldengineRender from './api/worldengine-render.js';
 import workspace from './api/workspace.js';
 import worldengineVisit from './api/worldengine-visit.js';
 
@@ -29,6 +30,7 @@ const mimeTypes = {
 
 const server = http.createServer((req, res) => {
   if (req.url.split('?')[0] === '/api/worldengine-visit') return worldengineVisit(req,res);
+  if (req.url.split('?')[0] === '/api/worldengine-render') return worldengineRender(req,res);
   if (req.url.split('?')[0] === '/api/workspace') return workspace(req,res);
   let reqPath = decodeURIComponent(req.url.split('?')[0]);
   if (reqPath === '/') reqPath = '/index.html';

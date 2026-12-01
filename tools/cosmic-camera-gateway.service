@@ -1,0 +1,15 @@
+[Unit]
+Description=Cosmic camera bridge and world engine gateway
+After=docker.service network-online.target
+Requires=docker.service
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/cosmic-demo-bridge
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/usr/bin/docker start carla_server
+ExecStart=/home/ubuntu/cosmic-demo-bridge/rtc-venv/bin/python /home/ubuntu/cosmic-demo-bridge/rtc_bridge.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+[Install]
+WantedBy=multi-user.target

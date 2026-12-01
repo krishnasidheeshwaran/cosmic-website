@@ -1,0 +1,15 @@
+[Unit]
+Description=Cosmic native recorded world renderer
+After=docker.service network-online.target
+Requires=docker.service
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/cosmic-demo-bridge
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/usr/bin/docker start carla_worldengine
+ExecStart=/home/ubuntu/cosmic/.venv/bin/python /home/ubuntu/cosmic-demo-bridge/native_worldengine_renderer.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+[Install]
+WantedBy=multi-user.target

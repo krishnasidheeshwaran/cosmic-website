@@ -1,31 +1,36 @@
-# World Engine browser export
+# Native CARLA world-engine dashboard
 
-The /worldengine route now serves a self-contained browser replay. CARLA geometry is shown on the left and the existing RF pencil view on the right. Both panes share the source frame index and camera position, orientation and orbit target. Reference actors are confined to the left renderer. The RF pane consumes the saved inferred state.
+The public /worldengine route uses the old Perception Engine world-view design. The left pane receives native CARLA RGB images, with native vehicle and pedestrian blueprints. The right pane renders the infrastructure pencil geometry and saved RF tracks. The previous textured browser renderer remains archived in the repository but is no longer used by this route.
 
-## Current presentation
+## Synchronization
 
-The replay covers 180 seconds, corresponding to the current experimental inference export. Ten-minute raw recordings exist, but a ten-minute inference stream still needs preparation. Actor meshes are representative. Teal circles identify reference actors and blue circles identify RF tracks. Actor orientation on the RF side is inferred causally from position history.
+The recorded comparison covers 180 seconds and 361 saved RF frames. The native renderer reads the corresponding full poses.jsonl.gz records and restores all 46 recorded actors in a dedicated CARLA world. It checks the 27 evaluated actors' horizontal positions against audit.npz before serving requests. The audit uses elevated RF sensing points, so native actor height and rotation come from the original CARLA poses.
 
-The left scene contains 453 shared meshes, 89 selected colour textures and approximately 4.68 million instanced triangles. It uses the source infrastructure allowlist and excludes 11 baked-instance geometry entries from the source plan. Unreal material graphs, lighting, reflections, foliage animation and post-processing are approximated. Of 585 material sections, 369 have no resolved colour texture and use a neutral material. This is a browser rendering of CARLA assets, with visible differences from the native CARLA camera.
+Each render request carries the selected replay index and camera pose. The server serializes requests, applies actor and camera transforms, ticks CARLA and returns an RGB image with the source-frame ID. The browser checks that ID, decodes the image, then updates the image, pencil camera and RF actors together. Camera changes from either pane use the same controls. Updates wait for native rendering and network delivery, so interaction cadence is lower than a continuous WebRTC stream.
 
-## Delivery and checks
+Blue circles are a labelled, toggleable ground-truth evaluation overlay for the evaluated actor cohort. Teal meshes show RF detections and brown meshes show predicted tracks. Ground truth never changes the saved RF inference. RF meshes, elevations and motion-derived headings remain visual approximations.
 
-Versioned assets are under dist/assets/worldengine/city-v1. Mesh positions are quantized per section to 16-bit values and decoded before rendering; normals use normalized 8-bit storage. Geometry is gzip compressed and textures are WebP at up to 1024 pixels. The city package is about 38 MB, compared with 236 MB before packing. Compressed RF, reference and wireframe data add about 2.7 MB.
+CARLA uses the recorded actor blueprints, positions and rotations. ClearNoon lighting is selected for presentation. Exact original vehicle paint, pedestrian skeletal animation, traffic-light history and weather are not reconstructed by this replay. The left pane contains parked and standing actors that the compact RF evaluation cohort excludes.
 
-The browser loads eight mesh assets concurrently, reuses geometry with instancing and caps pixel ratio at 1.5. All rendering and replay are local to the visitor's browser after download. EC2 supplies no runtime camera or RF endpoint.
+## Runtime
 
-Local Chrome checks passed at desktop and mobile viewport sizes, with both camera panes responding to a drag in the right pane, no JavaScript or HTTP errors, and no horizontal overflow. Full local loading took approximately 6.5–6.7 seconds. These timings use a local server and desktop hardware, including the mobile viewport test; internet and physical mobile-device performance remain unmeasured.
+- EC2 host is cosmic-compute, currently 34.231.145.179.
+- carla_worldengine is the dedicated Docker container on RPC port 2100.
+- cosmic-worldengine-renderer.service runs the renderer on loopback port 5001.
+- cosmic-camera-gateway.service runs the existing camera bridge on port 5000 and forwards only the bounded worldengine render route to port 5001.
+- api/worldengine-render.js proxies requests from the HTTPS website to the camera gateway. The current upstream hop uses HTTP and carries public replay requests and images.
+- Both services are enabled for EC2 startup and restart on process failure. Their ExecStartPre commands start their corresponding CARLA containers.
+- tools/native-worldengine-renderer.py, both service files and tools/install-worldengine-proxy.py preserve the deployed setup.
 
-## Export pipeline
+A separate CARLA world prevents replay requests from changing the old internal dashboard's actor state. Rendering is serialized, with a busy response for overlapping visitors. This first public bridge does not provide dedicated per-visitor GPU sessions. EC2 must remain running. If its public IP changes, update the API proxy destination and redeploy.
 
-tools/export-browser-scene-unreal.py reads existing Unreal assets through the editor Python API, exporting geometry sections, UVs and supported Texture2D parameters. It can resume exported assets. tools/pack-browser-scene.py converts these outputs to the browser package.
+Check services with:
+ssh cosmic-compute 'systemctl is-active cosmic-worldengine-renderer cosmic-camera-gateway'
 
-Raw export is on cosmic-compute at /home/ubuntu/cosmic-data/FSD/browser-scene-v1. The packed-small directory contains the packaged files. Original source assets are preserved. Exported CARLA content is attributed under CC BY 4.0 in dist/assets/worldengine/CARLA-ASSETS.txt.
+## Verification
 
-## SMTP
+Local browser checks confirmed native 1280×720 camera output, playback across successive source frames, seeking to source frame 10200 (90 seconds into this excerpt), and camera requests from both panes. Desktop and mobile layouts have no horizontal overflow. No JavaScript errors occurred. Browser tests mocked visit notifications to avoid sending test alerts.
 
-Set SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD and SMTP_FROM in Vercel. Port 465 uses SMTP_SECURE=true. Port 587 uses SMTP_SECURE=false with required STARTTLS. The existing DATABASE_URL provides a durable limit of 20 notification attempts per IP per minute.
+## Visitor alerts
 
-Alerts go to alerts@cosmicperception.com and include server time in UTC and IST, local time calculated using the browser timezone, approximate Vercel network location, browser, device estimate, viewport and referrer origin. Delivery requires successful browser execution, the API and SMTP. Delivery deduplication and retries remain pending. The page displays a brief visitor analytics notice.
-
-The route is absent from the menu and marked noindex. Its direct URL remains publicly accessible.
+SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD and SMTP_FROM are configured through Vercel environment variables. DATABASE_URL supplies notification rate limiting. Recipient remains alerts@cosmicperception.com. The page retains its visit notice and remains absent from site navigation with noindex metadata.
