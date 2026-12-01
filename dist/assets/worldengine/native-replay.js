@@ -21,10 +21,29 @@ try{
  const camera=new THREE.PerspectiveCamera(2*Math.atan(9/16)*180/Math.PI,16/9,.1,10000);camera.up.set(0,0,1);
  const displayed=camera.clone();
  const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));$('rf').append(renderer.domElement);
- renderer.domElement.setAttribute('aria-label','RF view. Drag to orbit, scroll to zoom, right-drag to pan.');renderer.domElement.tabIndex=0;
+ renderer.domElement.setAttribute('aria-label','RF view. Drag to orbit, scroll to zoom, right-drag or WASD to pan.');renderer.domElement.tabIndex=0;
  const controls=[new OrbitControls(camera,$('native')),new OrbitControls(camera,renderer.domElement)];
  controls[1].target=controls[0].target;
  for(const control of controls){control.enableDamping=false;control.minPolarAngle=Math.PI/180;control.minDistance=4;control.maxDistance=450;control.maxPolarAngle=Math.PI*.48;control.addEventListener('change',()=>{dirty=true;});}
+ const panKeys=new Set();
+ const isEditing=element=>element?.closest('input,select,textarea,button,[contenteditable="true"]');
+ document.addEventListener('keydown',event=>{
+  if(event.ctrlKey||event.metaKey||event.altKey||isEditing(event.target))return;
+  if(['KeyW','KeyA','KeyS','KeyD'].includes(event.code)){panKeys.add(event.code);event.preventDefault();}
+ });
+ document.addEventListener('keyup',event=>panKeys.delete(event.code));
+ window.addEventListener('blur',()=>panKeys.clear());
+ document.addEventListener('visibilitychange',()=>panKeys.clear());
+ function keyboardPan(dt){
+  if(!panKeys.size)return;
+  const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.z=0;forward.normalize();
+  const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize();
+  const move=forward.multiplyScalar(Number(panKeys.has('KeyW'))-Number(panKeys.has('KeyS')))
+   .addScaledVector(right,Number(panKeys.has('KeyD'))-Number(panKeys.has('KeyA')));
+  if(!move.lengthSq())return;
+  move.normalize().multiplyScalar(camera.position.distanceTo(controls[0].target)*.6*dt);
+  camera.position.add(move);controls[0].target.add(move);controls[0].update();dirty=true;
+ }
  scene.add(new THREE.HemisphereLight(0xffffff,0x687689,3));
  for(const values of Object.values(sketch.layers)){
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(values,3));
@@ -54,7 +73,7 @@ try{
   truthGroup.visible=$('truth').checked;
   renderer.render(scene,displayed);
   $('timeline').value=displayIndex;
-  $('time').textContent=(frame.time_s-world.frames[0].time_s).toFixed(1)+' / '+duration.toFixed(1)+' s';
+
  }
  function reset(top=false){
   const b=world.map.bounds,center=new THREE.Vector3((b[0]+b[3])/2,(b[1]+b[4])/2,0);
@@ -135,6 +154,7 @@ try{
  window.addEventListener('pagehide',()=>{disposed=true;clearTimeout(reconnectTimer);pc?.close();});
  reset();
  function tick(now){
+  if(last!==null&&!document.hidden)keyboardPan(Math.min((now-last)/1000,.05));
   if(playing&&last!==null&&!document.hidden){
    elapsed=Math.min(duration,elapsed+(now-last)/1000*Number($('speed').value));
    const previous=index;

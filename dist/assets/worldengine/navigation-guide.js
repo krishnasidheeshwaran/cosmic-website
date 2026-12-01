@@ -1,26 +1,28 @@
 const $=id=>document.getElementById(id);
-const panel=$('navigation-guide'),help=$('controls-help'),play=$('play');
-const storageKey='cosmic-worldengine-navigation-v1';
+const panel=$('navigation-guide'),play=$('play');
+const storageKey='cosmic-worldengine-navigation-v2';
 let touch=matchMedia('(pointer: coarse)').matches,step=0,opened=false,automatic=false;
 let seen=false;
 try{seen=localStorage.getItem(storageKey)==='done';}catch{}
 function updateCopy(){
  $('gesture-hints').textContent=touch
   ?'One finger to orbit · Pinch to zoom · Two fingers to pan'
-  :'Drag to orbit · Scroll to zoom · Right-drag to pan';
+  :'Drag to orbit · Scroll to zoom · Right-drag or WASD to pan';
  const steps=touch?[
   ['Explore the world','Drag with one finger to orbit. Both views move together.'],
-  ['Move closer','Pinch to zoom. Drag with two fingers to pan.'],
-  ['Start the motion','Tap Play when you’re ready to start actor motion.']
+  ['Move closer','Pinch to zoom in / out.'],
+  ['Explore your surroundings','Drag with two fingers to pan around the environment.'],
+  ['Start the motion','Tap Play when you’re ready to start actor motion and see inferences from Cosmic World Engine on the right panel.']
  ]:[
-  ['Explore the world','Drag to orbit. Both views move together.'],
-  ['Move closer','Scroll to zoom. Right-drag to pan.'],
-  ['Start the motion','Press Play when you’re ready to start actor motion.']
+  ['Explore the world','Click and drag on any panel to orbit.'],
+  ['Move closer','Scroll to zoom in / out.'],
+  ['Explore your surroundings','Hold right click and drag to pan, or use WASD to pan around the environment.'],
+  ['Start the motion','Press Play when you’re ready to start actor motion and see inferences from Cosmic World Engine on the right panel.']
  ];
  $('guide-title').textContent=steps[step][0];$('guide-copy').textContent=steps[step][1];
- $('guide-next').textContent=step===2?'Got it':'Next';
+ $('guide-next').textContent=step===3?'Got it':'Next';
 }
-function target(){return step===2?play:$('native');}
+function target(){return step===3?play:$('native');}
 function position(){
  if(!opened)return;
  const bounds=target().getBoundingClientRect();
@@ -43,16 +45,16 @@ function showStep(){
 }
 function open(fromHelp=false){
  opened=true;step=0;panel.hidden=false;showStep();
- if(fromHelp)$('guide-next').focus();
+
 }
 function close(){
  opened=false;seen=true;panel.hidden=true;
  document.querySelectorAll('.guide-target').forEach(e=>e.classList.remove('guide-target'));
  try{localStorage.setItem(storageKey,'done');}catch{}
 }
-$('guide-next').onclick=()=>{if(step===2){close();help.focus();}else{step++;showStep();}};
-$('guide-dismiss').onclick=()=>{close();help.focus();};
-help.onclick=()=>open(true);
+$('guide-next').onclick=()=>{if(step===3){close();play.focus();}else{step++;showStep();}};
+$('guide-dismiss').onclick=()=>{close();play.focus();};
+
 play.addEventListener('click',()=>{if(opened)close();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened)close();});
 document.addEventListener('pointerdown',e=>{
