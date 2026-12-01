@@ -37,8 +37,12 @@ Local browser checks confirmed native 1280×720 camera output, playback across s
 
 ## Visitor alerts
 
-SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD and SMTP_FROM are configured through Vercel environment variables. DATABASE_URL supplies notification rate limiting. Recipient remains alerts@cosmicperception.com. The page retains its visit notice and remains absent from site navigation with noindex metadata.
+SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD and SMTP_FROM are configured through Vercel environment variables. DATABASE_URL supplies notification rate limiting. Recipient remains alerts@cosmicperception.com. The page remains absent from site navigation with noindex metadata. The visible visit notice was removed at the owner’s request; notification behavior is unchanged.
 
 ## WebRTC verification
 
 A local Chrome test measured approximately 14.4 decoded video frames per second while dragging the camera. Only one HTTP signaling request was made. Subsequent navigation used the persistent data channel. Frame metadata matched the video RTP timestamps. The renderer now uses the existing rtc-venv environment with numpy added.
+
+## Navigation walkthrough
+
+The compact page omits the recorded-environment banner and explanatory footer paragraphs. First-time visitors receive three dismissible coach marks after the scene is ready: orbit, zoom/pan, then Play. Desktop instructions use drag, scroll and right-drag; touch instructions use one-finger orbit, pinch zoom and two-finger pan, matching OrbitControls. Playback only begins on an explicit Play action. Dismissal is remembered in localStorage, and Controls reopens the guide. Desktop live-stream and mobile isolated UI checks verified all steps, dismissal, reopening and no horizontal overflow.
