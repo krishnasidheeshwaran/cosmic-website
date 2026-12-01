@@ -18,7 +18,7 @@ CARLA uses the recorded actor blueprints, positions and rotations. ClearNoon lig
 
 ## Runtime
 
-- EC2 host is cosmic-compute, currently 34.231.145.179.
+- EC2 host is web-server, currently 100.26.136.120 (g4dn.xlarge, us-east-1a, instance i-05d043e84a811e5f6).
 - carla_worldengine is the dedicated Docker container on RPC port 2100.
 - cosmic-worldengine-renderer.service runs the renderer on loopback port 5001.
 - cosmic-camera-gateway.service runs the website-only tools/worldengine-gateway.py on port 5000, forwarding bounded offer/render requests to port 5001. It no longer starts the old internal CARLA or capture process.
@@ -29,7 +29,7 @@ CARLA uses the recorded actor blueprints, positions and rotations. ClearNoon lig
 A separate CARLA world prevents replay requests from changing the old internal dashboard's actor state. Up to three WebRTC visitors now have independent camera, timeline and control state. A single CARLA world serializes render requests; exact simulation-frame ownership routes each camera image to its requesting session only. This is isolated recorded presentation playback, not three independently simulated worlds. EC2 must remain running. If its public IP changes, update the API proxy destination and redeploy.
 
 Check services with:
-ssh cosmic-compute 'systemctl is-active cosmic-worldengine-renderer cosmic-camera-gateway'
+ssh web-server 'systemctl is-active cosmic-worldengine-renderer cosmic-camera-gateway'
 
 ## Verification
 
@@ -80,3 +80,15 @@ Default capacity is three. A fourth visitor receives a busy response and retries
 Validation: `python tools/test-worldengine-sessions.py` exercises delayed-image ownership across three different actor/camera states and checks that heartbeat sequences do not invalidate the image cache. Browser integration verified three controlled sessions at distinct replay indices, changing only the first camera/timeline and Play state, ignoring stale control sequences, and freeing/reusing a slot. An already-connected visitor required a temporary fourth test slot for that run; the override was removed. Follow-up with the normal three-session limit verified independent controlled sessions alongside that existing visitor, rejection of another offer, and slot reuse. Continuous rendering before caching measured approximately 9 FPS per stream with three sessions (7 FPS with four). Those figures are aggregate rendering limits, not evidence that a smaller GPU can support the same concurrency. Reassess the earlier single-view sizing recommendation for this workload.
 
 After private-image caching, the normal-capacity check delivered ~14.8 decoded FPS per controlled idle stream while maintaining independent replay state. Cached frames are repetitions, not new GPU captures. The tests also verified successful Play progression in one session while the others stayed paused.
+
+## G4dn migration and two-viewer test — 2026-12-01
+
+The existing 1,000 GiB root EBS was moved to web-server, so both enabled website services and the CARLA container started automatically. Startup logs show approximately 63 seconds between renderer service start and HTTP readiness. Only carla_worldengine is running; the old carla_server is stopped and no RF inference/editor process is active. Both previous EC2 compute/power instances were verified stopped.
+
+The API proxy defaults to http://100.26.136.120:5000 and supports the server-side WORLDENGINE_RENDER_ORIGIN environment override. The new public IP is an associated Elastic IP (eipalloc-0185ac0258a06dab2), so ordinary stop/start can retain it while the association remains intact. If the address is deliberately changed, update SSH and the proxy endpoint. The SSH alias is web-server. Local AWS CLI aliases live in C:/Users/sidhu/.aws/cli/alias; web-start, web-stop and web-status target i-05d043e84a811e5f6. Status was exercised; start/stop were validated with --dry-run only, leaving the instance running. Previous aliases are preserved and backed up as alias.before-web-server.
+
+Two independently controlled live WebRTC sessions on the T4 achieved ~14.87 FPS paused, 14.49/14.54 FPS with both playing, and 13.06/13.41 FPS while both navigated. No decoded-frame drops; each viewer registered one brief freeze during the navigation phase. Control-to-matching-metadata response medians were approximately 457–524 ms, p95 up to 850 ms from this test location. This is not a full latency-to-display measurement. Camera isolation, independent timeline positions and playback advancement passed. Native resolution remains 1280x720 and visual quality settings are unchanged.
+
+A 131-second resource sample covering idle and active periods peaked at 3.02 logical CPU equivalents, 5.8 GiB GPU allocation, 6.0 GiB combined proportional process memory and 6.7 GiB host memory (MemTotal minus MemAvailable). This supports the two-viewer demo on this instance; it is a short acceptance test, not a long-duration availability guarantee or a new three-viewer performance claim. Details are preserved in tools/worldengine-g4dn-20261201.json.
+
+The header connection indicator is now stateful: amber while initially connecting, green only after matching native video frames arrive, and red with "AWS EC2 connection failed" on signaling/peer failure or an eight-second connected-video stall. Retries remain red until video recovers. A watchdog reconnects stalled streams; hidden tabs do not trigger a stall alarm. The pulse respects reduced-motion preferences. Failure/recovery tests mock the browser's signaling endpoint, not the actual production server.

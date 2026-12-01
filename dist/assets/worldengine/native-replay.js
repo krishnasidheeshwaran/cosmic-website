@@ -2,6 +2,13 @@ import * as THREE from './vendor/three.module.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {motionHeadings} from './motion-heading.mjs';
 const $=id=>document.getElementById(id);
+function connectionState(state){
+ const indicator=$('connection-indicator');
+ if(indicator.dataset.connection===state)return;
+ indicator.dataset.connection=state;
+ $('connection-label').textContent=state==='live'?'AWS EC2 Live':state==='failed'?'AWS EC2 connection failed':'Connecting to AWS EC2';
+}
+addEventListener('offline',()=>connectionState('failed'));
 fetch('/api/worldengine-visit',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({
  timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,device:/Mobi|Android/i.test(navigator.userAgent)?'mobile':'desktop or tablet',
  viewport:innerWidth+' × '+innerHeight,language:navigator.language,referrer:document.referrer?new URL(document.referrer).origin:''
@@ -90,7 +97,7 @@ try{
  document.addEventListener('visibilitychange',()=>{last=null;if(document.hidden){playing=false;$('play').textContent='Play';}});
 
  const video=$('camera-video');
- let pc,dc,serial=0,reconnectTimer,disposed=false,currentRtp=null,matched=0;
+ let pc,dc,serial=0,reconnectTimer,disposed=false,currentRtp=null,matched=0,lastPresentedAt=0,connectedAt=0;
  const metadata=new Map();
  function applyMetadata(message){
   if(!Number.isInteger(message.index)||!world.frames[message.index])return;
@@ -100,10 +107,12 @@ try{
   displayIndex=message.index;paint();
   $('status').textContent='Camera linked · WebRTC';
   $('camera-message').hidden=true;
+  if(pc?.connectionState==='connected'&&navigator.onLine)connectionState('live');
   $('status').dataset.matchedFrames=String(++matched);
   $('play').disabled=false;$('timeline').disabled=false;
  }
  function videoFrame(now,meta){
+  lastPresentedAt=performance.now();
   currentRtp=meta.rtpTimestamp;
   if(metadata.has(currentRtp))applyMetadata(metadata.get(currentRtp));
   video.dataset.rtp=String(currentRtp);
@@ -121,7 +130,8 @@ try{
   if(document.hidden){reconnectTimer=setTimeout(connect,3000);return;}
   clearTimeout(reconnectTimer);
   const previous=pc;pc=null;if(previous)await previous.close();
-  metadata.clear();currentRtp=null;
+  metadata.clear();currentRtp=null;lastPresentedAt=0;connectedAt=0;
+  if($('connection-indicator').dataset.connection!=='failed')connectionState('connecting');
   $('status').textContent='Connecting WebRTC camera';
   pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
   const connection=pc;
@@ -139,7 +149,9 @@ try{
   pc.ontrack=e=>{if(pc!==connection)return;video.srcObject=new MediaStream([e.track]);video.play().catch(()=>{});};
   pc.onconnectionstatechange=()=>{
    if(pc!==connection||disposed)return;
+   if(pc.connectionState==='connected')connectedAt=performance.now();
    if(['failed','disconnected','closed'].includes(pc.connectionState)){
+    connectionState('failed');
     $('status').textContent='Reconnecting camera…';
     clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,3000);
    }
@@ -154,9 +166,17 @@ try{
    if(!response.ok){const failure=await response.json().catch(()=>({}));throw Error(failure.error||'Unable to connect. Retrying shortly.');}
    const answer=await response.json();if(pc!==connection)return;
    await connection.setRemoteDescription(answer);
-  }catch(error){if(pc!==connection||disposed)return;$('status').textContent=error.message;$('camera-message').textContent=error.message;$('camera-message').hidden=false;reconnectTimer=setTimeout(connect,5000);}
+  }catch(error){if(pc!==connection||disposed)return;connectionState('failed');$('status').textContent=error.message;$('camera-message').textContent=error.message;$('camera-message').hidden=false;reconnectTimer=setTimeout(connect,5000);}
  }
- window.addEventListener('pagehide',()=>{disposed=true;clearTimeout(reconnectTimer);pc?.close();});
+ const streamWatchdog=setInterval(()=>{
+  if(disposed||document.hidden)return;
+  if(pc&&['failed','disconnected','closed'].includes(pc.connectionState)){connectionState('failed');connect();return;}
+  if(pc?.connectionState!=='connected')return;
+  if(connectedAt&&performance.now()-(lastPresentedAt||connectedAt)>8000){
+   connectionState('failed');$('camera-message').textContent='Video connection interrupted. Reconnecting…';$('camera-message').hidden=false;connect();
+  }
+ },2000);
+ window.addEventListener('pagehide',()=>{clearInterval(streamWatchdog);disposed=true;clearTimeout(reconnectTimer);pc?.close();});
  reset();
  function tick(now){
   if(last!==null&&!document.hidden)keyboardPan(Math.min((now-last)/1000,.05));
@@ -173,4 +193,4 @@ try{
  }
  requestAnimationFrame(tick);
  connect();
-}catch(error){$('status').textContent=error.message;console.error(error);}
+}catch(error){connectionState('failed');$('status').textContent=error.message;console.error(error);}

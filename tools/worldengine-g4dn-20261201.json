@@ -1,0 +1,192 @@
+{
+  "sample_count": 60,
+  "duration_s": 130.91342164399998,
+  "processes": {
+    "public_carla": {
+      "cpu_cores": {
+        "mean": 1.1515979369485745,
+        "p95": 1.6637034871838143,
+        "peak": 1.6797826559224383
+      },
+      "rss_mib": {
+        "mean": 4073.4873046875,
+        "p95": 4519.9609375,
+        "peak": 4520.4140625
+      },
+      "pss_mib": {
+        "mean": 4072.8720703125,
+        "p95": 4519.345703125,
+        "peak": 4519.798828125
+      }
+    },
+    "public_renderer": {
+      "cpu_cores": {
+        "mean": 0.5136834647794452,
+        "p95": 1.2755568831068782,
+        "peak": 1.3615481850042064
+      },
+      "rss_mib": {
+        "mean": 1475.0625,
+        "p95": 1601.43359375,
+        "peak": 1601.4453125
+      },
+      "pss_mib": {
+        "mean": 1463.810986328125,
+        "p95": 1590.12890625,
+        "peak": 1590.140625
+      }
+    },
+    "gateway": {
+      "cpu_cores": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "peak": 0.0
+      },
+      "rss_mib": {
+        "mean": 37.28170572916667,
+        "p95": 37.28515625,
+        "peak": 37.28515625
+      },
+      "pss_mib": {
+        "mean": 26.52294921875,
+        "p95": 26.525390625,
+        "peak": 26.525390625
+      }
+    }
+  },
+  "gpu": {
+    "public_carla": {
+      "sm_percent": {
+        "mean": 11.380952380952381,
+        "p95": 21.0,
+        "peak": 23.0
+      },
+      "encoder_percent": null,
+      "vram_mib": {
+        "mean": 5781.366666666667,
+        "p95": 5936.0,
+        "peak": 5944.0
+      }
+    },
+    "public_renderer": {
+      "sm_percent": null,
+      "encoder_percent": null,
+      "vram_mib": null
+    },
+    "gateway": {
+      "sm_percent": null,
+      "encoder_percent": null,
+      "vram_mib": null
+    }
+  },
+  "public_total_cpu_cores": {
+    "mean": 1.6652814017280198,
+    "p95": 2.9553395390293167,
+    "peak": 3.0196712221875472
+  },
+  "public_total_pss_mib": {
+    "mean": 5563.206005859375,
+    "p95": 6095.0947265625,
+    "peak": 6127.1533203125
+  },
+  "host_used_mib": {
+    "mean": 6234.861653645833,
+    "p95": 6762.359375,
+    "peak": 6821.6171875
+  },
+  "renderer_cgroup_mib": {
+    "mean": 2303.843359375,
+    "p95": 2423.23046875,
+    "peak": 2426.71875
+  },
+  "instance_type": "g4dn.xlarge",
+  "region": "us-east-1",
+  "browser_test": {
+    "results": [
+      {
+        "viewer": 0,
+        "phase": "paused",
+        "duration": 10.01869999998808,
+        "fps": 14.872189006575432,
+        "mbps": 0.6917616057979824,
+        "dropped": 0,
+        "freezes": 0,
+        "sourceStart": 100,
+        "sourceEnd": 100,
+        "responseMedianMs": 429,
+        "responseP95Ms": 429,
+        "responses": 1
+      },
+      {
+        "viewer": 1,
+        "phase": "paused",
+        "duration": 10.01869999998808,
+        "fps": 14.872189006575432,
+        "mbps": 0.5291105632473582,
+        "dropped": 0,
+        "freezes": 0,
+        "sourceStart": 900,
+        "sourceEnd": 900,
+        "responses": 0
+      },
+      {
+        "viewer": 0,
+        "phase": "both-playing",
+        "duration": 20.01639999999106,
+        "fps": 14.488119741818187,
+        "mbps": 1.2114306268864947,
+        "dropped": 0,
+        "freezes": 0,
+        "sourceStart": 100,
+        "sourceEnd": 138,
+        "responseMedianMs": 502.79999999701977,
+        "responseP95Ms": 695.5999999940395,
+        "responses": 38
+      },
+      {
+        "viewer": 1,
+        "phase": "both-playing",
+        "duration": 20.01620000000298,
+        "fps": 14.538224038526629,
+        "mbps": 1.1622082113486345,
+        "dropped": 0,
+        "freezes": 0,
+        "sourceStart": 900,
+        "sourceEnd": 939,
+        "responseMedianMs": 456.59999999403954,
+        "responseP95Ms": 626,
+        "responses": 39
+      },
+      {
+        "viewer": 0,
+        "phase": "both-navigating",
+        "duration": 11.33470000000298,
+        "fps": 13.057248978796181,
+        "mbps": 1.4668979328959415,
+        "dropped": 0,
+        "freezes": 1,
+        "sourceStart": 138,
+        "sourceEnd": 161,
+        "responseMedianMs": 523.5999999940395,
+        "responseP95Ms": 849.7999999970198,
+        "responses": 36
+      },
+      {
+        "viewer": 1,
+        "phase": "both-navigating",
+        "duration": 11.33479999999702,
+        "fps": 13.410029290330659,
+        "mbps": 1.4429057416102886,
+        "dropped": 0,
+        "freezes": 1,
+        "sourceStart": 939,
+        "sourceEnd": 961,
+        "responseMedianMs": 518,
+        "responseP95Ms": 646.8000000119209,
+        "responses": 35
+      }
+    ],
+    "errors": [],
+    "isolated": true
+  }
+}

@@ -11,7 +11,7 @@ export default async function handler(req,res) {
   if(typeof body==='string')body=JSON.parse(body);
   const encoded=JSON.stringify(body);
   if(encoded.length>limit){res.statusCode=413;res.end('{}');return;}
-  const upstream=await fetch('http://34.231.145.179:5000/worldengine/'+(offer?'offer':'render'),{
+  const upstream=await fetch((process.env.WORLDENGINE_RENDER_ORIGIN||'http://100.26.136.120:5000')+'/worldengine/'+(offer?'offer':'render'),{
    method:'POST',headers:{'Content-Type':'application/json'},body:encoded,signal:AbortSignal.timeout(18000)
   });
   res.statusCode=upstream.status;
