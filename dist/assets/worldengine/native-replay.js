@@ -9,10 +9,6 @@ function connectionState(state){
  $('connection-label').textContent=state==='live'?'AWS EC2 Live':state==='failed'?'AWS EC2 connection failed':'Connecting to AWS EC2';
 }
 addEventListener('offline',()=>connectionState('failed'));
-fetch('/api/worldengine-visit',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({
- timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,device:/Mobi|Android/i.test(navigator.userAgent)?'mobile':'desktop or tablet',
- viewport:innerWidth+' × '+innerHeight,language:navigator.language,referrer:document.referrer?new URL(document.referrer).origin:''
-})}).catch(()=>{});
 async function json(name){
  const r=await fetch('/assets/worldengine/'+name+'.json.gz');
  if(!r.ok)throw Error('Replay data unavailable');

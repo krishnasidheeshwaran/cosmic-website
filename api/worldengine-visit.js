@@ -42,16 +42,17 @@ export default async function handler(req, res) {
     const geo = ['city','country-region','country'].map(key => clean(req.headers['x-vercel-ip-'+key])).join(', ');
     await transport.sendMail({
       from: process.env.SMTP_FROM, to: 'alerts@cosmicperception.com',
-      subject: 'World engine page visit',
+      subject: body.kind==='engagement'?'World engine engagement summary':'World engine page visit',
       text: [
-        'Page: /worldengine', 'UTC: '+now.toISOString(),
+        'Page: /worldengine', 'Session: '+clean(body.sessionId), 'Report: '+clean(body.reason), 'Session started (UTC, browser reported): '+clean(body.startedAt), 'UTC: '+now.toISOString(),
         'IST: '+now.toLocaleString('en-GB',{timeZone:'Asia/Kolkata'}),
         'Visitor local: '+local+' ('+zone+', browser reported)',
         'Approximate location: '+geo,
         'IP: '+clean(req.headers['x-vercel-forwarded-for']),
         'Browser: '+clean(req.headers['user-agent']),
         'Device: '+clean(body.device), 'Viewport: '+clean(body.viewport),
-        'Language: '+clean(body.language), 'Referrer origin: '+clean(body.referrer)
+        'Language: '+clean(body.language), 'Referrer origin: '+clean(body.referrer),
+        ...engagementLines(body.engagement)
       ].join('\n')
     });
     return finish(204);
@@ -59,4 +60,24 @@ export default async function handler(req, res) {
     console.error('World engine alert failed', error.code || 'unknown');
     return finish(502);
   }
+}
+
+export function engagementLines(data) {
+  if (!data || typeof data !== 'object') return [];
+  const number = x => Number.isFinite(Number(x)) ? Math.max(0, Math.min(31536000, Math.round(Number(x)))) : 0;
+  const c = data.counts || {}, g = data.guide || {};
+  const steps = Array.isArray(g.practiced) ? new Set(g.practiced.filter(x => [1,2,3,4].includes(x))).size : 0;
+  return [
+    '', 'Cumulative engagement for this session (browser reported; do not add reports together):',
+    'Total elapsed: '+number(data.elapsed_s)+' seconds',
+    'Visible-tab time: '+number(data.visible_s)+' seconds (not a guarantee of attention)',
+    'Walkthrough completed: '+(g.completed===true?'Yes - 4/4':'No - '+steps+'/4'),
+    'Guide opened: '+number(g.shown)+'; skipped: '+number(g.skipped),
+    'Play clicks: '+number(c.play)+'; Pause clicks: '+number(c.pause),
+    'Reset view clicks: '+number(c.reset)+'; Top view clicks: '+number(c.top),
+    'Ground-truth enabled: '+number(c.truth_on)+'; disabled: '+number(c.truth_off)+'; currently: '+(data.truth_enabled===true?'on':'off'),
+    'Playback speed changes: '+number(c.speed_changes)+'; current speed: '+(data.speed==='2'?'2x':'1x'),
+    'Tab hide / page leave events: '+number(c.tab_hides),
+    'Exit reports are best effort; browser termination or network loss may prevent delivery.'
+  ];
 }

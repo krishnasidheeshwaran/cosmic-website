@@ -130,3 +130,7 @@ a.brand-lockup{color:inherit;text-decoration:none}
 .guide-target{outline-color:#008b83}.navigation-guide button:focus-visible,.gesture-hints:focus-visible{outline:2px solid #008b83;outline-offset:3px}.navigation-guide button:disabled{cursor:default}
 @keyframes guide-breathe{50%{transform:translateY(-3px);opacity:.65}}
 @media(prefers-reduced-motion:reduce){.guide-demo svg{animation:none}}
+
+#play.play-prompt{outline:2px solid #008b83;outline-offset:3px;animation:play-invite 1.8s ease-in-out infinite}
+@keyframes play-invite{50%{box-shadow:0 0 0 9px #008b8325}}
+@media(prefers-reduced-motion:reduce){#play.play-prompt{animation:none}}
