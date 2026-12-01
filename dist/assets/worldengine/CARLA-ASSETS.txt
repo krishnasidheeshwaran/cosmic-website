@@ -1,0 +1,6 @@
+CARLA scene assets
+Source: CARLA Simulator, https://carla.org/ and https://github.com/carla-simulator/carla
+Copyright: CARLA contributors / Computer Vision Center (CVC), Universitat Autonoma de Barcelona (UAB).
+License: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+Changes: browser mesh conversion, coordinate conversion, shared geometry instances, resized WebP textures and simplified materials.
+The renderer approximates the original Unreal materials and lighting.

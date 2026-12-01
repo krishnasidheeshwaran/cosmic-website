@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
+import {loadTexturedCity} from './textured-city.js';
 import {motionHeadings} from './motion-heading.mjs';
 const $ = id => document.getElementById(id);
 fetch('/api/worldengine-visit',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({
@@ -9,9 +10,10 @@ fetch('/api/worldengine-visit',{method:'POST',headers:{'Content-Type':'applicati
  referrer:document.referrer ? new URL(document.referrer).origin : ''
 })}).catch(()=>{});
 const json = async name => {
- const response = await fetch('/assets/worldengine/'+name);
+ const response = await fetch('/assets/worldengine/'+name+'.gz');
  if(!response.ok) throw Error('Replay asset unavailable');
- return response.json();
+ const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+ return new Response(stream).json();
 };
 let playing=false,index=0,elapsed=0,last=null,active=0;
 const views=[];
@@ -19,6 +21,8 @@ const bodyGeometry=new THREE.BoxGeometry(4,1.8,.9);
 const headGeometry=new THREE.CapsuleGeometry(.25,1.1,4,8);
 headGeometry.rotateX(Math.PI/2);
 const observed=new THREE.MeshStandardMaterial({color:0x005aff,roughness:.8});
+const ringGeometry=new THREE.RingGeometry(2.5,2.56,48);
+const humanRingGeometry=new THREE.RingGeometry(.7,.76,32);
 const predicted=new THREE.MeshStandardMaterial({color:0xb97922,roughness:.8});
 try {
  const [world,reference,sketch]=await Promise.all([json('rf.json'),json('reference.json'),json('sketch.json')]);
@@ -33,8 +37,9 @@ try {
   const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;
   renderer.domElement.addEventListener('pointerdown',()=>active=i);
   renderer.domElement.addEventListener('wheel',()=>active=i,{passive:true});
-  scene.add(new THREE.HemisphereLight(0xffffff,0x687689,3));
-  for(const values of Object.values(sketch.layers)){
+  scene.add(new THREE.HemisphereLight(0xffffff,0x687689,1.8));
+  const sun=new THREE.DirectionalLight(0xfff5df,2.2);sun.position.set(-100,-50,150);scene.add(sun);
+  for(const values of (i ? Object.values(sketch.layers) : [])){
    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(values,3));
    scene.add(new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:i?0x6e8190:0x94a4b0,transparent:true,opacity:.55})));
   }
@@ -52,7 +57,9 @@ try {
    for(const actor of objects){
     visible.add(actor.id);
     let mesh=v.cache.get(actor.id);
-    if(!mesh){mesh=new THREE.Mesh(actor.class==='vehicle'?bodyGeometry:headGeometry,observed);v.cache.set(actor.id,mesh);v.scene.add(mesh);}
+    if(!mesh){mesh=new THREE.Mesh(actor.class==='vehicle'?bodyGeometry:headGeometry,observed);const ring=new THREE.Mesh(actor.class==='vehicle'?ringGeometry:humanRingGeometry,new THREE.MeshBasicMaterial({color:side?0x005aff:0x008b83,side:THREE.DoubleSide}));
+    ring.position.z=actor.class==='vehicle'?-.55:-.85;mesh.add(ring);
+    v.cache.set(actor.id,mesh);v.scene.add(mesh);}
     mesh.visible=true;mesh.position.fromArray(actor.position_m);mesh.position.z+=actor.class==='vehicle'?.6:.9;
     mesh.rotation.z=side?(headings[index].get(String(actor.id))||0):(actor.yaw_rad||0);
     mesh.material=actor.status==='observed'?observed:predicted;
@@ -68,7 +75,10 @@ try {
  $('timeline').oninput=()=>{playing=false;$('play').textContent='Play';index=Number($('timeline').value);elapsed=world.frames[index].time_s-world.frames[0].time_s;paint();};
  $('reset').onclick=()=>reset();$('top').onclick=()=>reset(true);
  document.addEventListener('visibilitychange',()=>{last=null;});
- reset();paint();$('status').textContent='Views synchronized';
+ reset();paint();$('status').textContent='Loading textured city…';
+ loadTexturedCity(views[0].scene,(done,total)=>{$('status').textContent='Loading city '+Math.round(done/total*100)+'%';})
+ .then(()=>{$('status').textContent='Views synchronized';})
+ .catch(error=>{$('status').textContent='City geometry could not load. Reload to retry.';console.error(error);});
  function tick(now){
   if(playing && last!==null && !document.hidden){
    elapsed=Math.min(duration,elapsed+(now-last)/1000*Number($('speed').value));
