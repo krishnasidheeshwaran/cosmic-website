@@ -26,7 +26,7 @@ CARLA uses the recorded actor blueprints, positions and rotations. ClearNoon lig
 - Both services are enabled for EC2 startup and restart on process failure. Their ExecStartPre commands start their corresponding CARLA containers.
 - tools/native-worldengine-renderer.py, both service files and tools/install-worldengine-proxy.py preserve the deployed setup.
 
-A separate CARLA world prevents replay requests from changing the old internal dashboard's actor state. Up to three WebRTC viewers share one camera and playback state, matching the older internal bridge behavior. Concurrent control by multiple viewers can move the shared scene. This bridge does not provide isolated per-visitor sessions. EC2 must remain running. If its public IP changes, update the API proxy destination and redeploy.
+A separate CARLA world prevents replay requests from changing the old internal dashboard's actor state. Up to three WebRTC visitors now have independent camera, timeline and control state. A single CARLA world serializes render requests; exact simulation-frame ownership routes each camera image to its requesting session only. This is isolated recorded presentation playback, not three independently simulated worlds. EC2 must remain running. If its public IP changes, update the API proxy destination and redeploy.
 
 Check services with:
 ssh cosmic-compute 'systemctl is-active cosmic-worldengine-renderer cosmic-camera-gateway'
@@ -55,7 +55,7 @@ Verification: live WebRTC keyboard movement, all four guide steps, three desktop
 
 Remote output: `/home/ubuntu/cosmic-data/FSD/worldengine-full-600-v1`. Source hashes and numerical guard provenance are in `tools/worldengine-600-provenance.json`. The original three-minute assets remain available. Full replay includes intervals used during model training and selection and is presentation data, not an independent test. Existing three-minute benchmark scores do not describe this new continuous stream.
 
-WebRTC offers identify the new replay as `600-v1`. The renderer maps legacy client indices to the original 420–600 s interval during deployment, avoiding silent frame mismatches. Camera and playback remain shared across simultaneous visitors. Native startup verifies all requested actor records and horizontal positions against the capture audit before serving.
+WebRTC offers identify the new replay as `600-v1`. The renderer maps legacy client indices to the original 420–600 s interval during deployment, avoiding silent frame mismatches. Legacy and full-replay clients each use private session state. Native startup verifies all requested actor records and horizontal positions against the capture audit before serving.
 
 ## Isolated hosting measurement — 2026-12-01
 
@@ -68,3 +68,15 @@ Browser checks at 1280x720 native video: four-CPU restriction gave 14.87 FPS pau
 Practical trial envelope: 4 vCPUs, 16 GiB RAM and GPU memory comfortably above 6 GiB. g4dn.xlarge (T4 16 GiB) is a lower-tier candidate requiring an actual performance test; g6.xlarge preserves L4 hardware but may show the four-vCPU playback reduction. Two vCPUs/8 GiB RAM and 3 GiB fractional GPUs are not supported by these measurements for the unchanged scene. Keep g6.2xlarge if preserving the currently observed 15 FPS is required before another-instance testing.
 
 CPU restrictions were restored to all eight CPUs. Docker retains an explicit CPU list; renderer startup now refreshes it from `/sys/devices/system/cpu/online` before starting the container, so a later resize does not retain an invalid CPU affinity. Both website services remain enabled. Recheck memory and performance on the replacement instance before continuous hosting.
+
+## Independent concurrent sessions — 2026-12-01
+
+The renderer owns one Session per RTCPeerConnection, with private desired pose/index, sequence validation, image cache, encoded-frame metadata and outgoing video track. Simulation ticks are mapped to the requesting session and a deep copy of its state. Delayed sensor frames are dispatched by their exact CARLA frame ID, never to a global latest-video buffer. Actor transforms and camera pose are applied in one CARLA command batch. The shared world uses recorded transforms with physics disabled; a viewer cannot influence another viewer’s recorded positions or camera.
+
+Unchanged views reuse their own captured image at the transport frame rate, freeing CARLA render capacity for changing views. Camera/index changes require a fresh matching native capture before the RF view updates. This preserves source sampling at 2 Hz; 15 FPS transport does not mean 15 fresh RF samples or guarantee 15 unique rendered frames under simultaneous navigation. Each session uses monotonic video timestamps and matching RTP metadata.
+
+Default capacity is three. A fourth visitor receives a busy response and retries, with a compact visible message rather than an unexplained blank pane. Disconnected/failed connections and closed data channels release their slots. New clients send idle heartbeats; an abandoned or background-throttled session expires after 30 seconds without controls and reconnects when active. Old clients retain compatibility without heartbeat expiry. A failed offer also releases its reserved slot.
+
+Validation: `python tools/test-worldengine-sessions.py` exercises delayed-image ownership across three different actor/camera states and checks that heartbeat sequences do not invalidate the image cache. Browser integration verified three controlled sessions at distinct replay indices, changing only the first camera/timeline and Play state, ignoring stale control sequences, and freeing/reusing a slot. An already-connected visitor required a temporary fourth test slot for that run; the override was removed. Follow-up with the normal three-session limit verified independent controlled sessions alongside that existing visitor, rejection of another offer, and slot reuse. Continuous rendering before caching measured approximately 9 FPS per stream with three sessions (7 FPS with four). Those figures are aggregate rendering limits, not evidence that a smaller GPU can support the same concurrency. Reassess the earlier single-view sizing recommendation for this workload.
+
+After private-image caching, the normal-capacity check delivered ~14.8 decoded FPS per controlled idle stream while maintaining independent replay state. Cached frames are repetitions, not new GPU captures. The tests also verified successful Play progression in one session while the others stayed paused.
