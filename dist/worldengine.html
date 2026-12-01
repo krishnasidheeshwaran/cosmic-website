@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>World Engine — Cosmic</title><link rel="stylesheet" href="/assets/site.css"><link rel="stylesheet" href="/assets/worldengine/page.css"></head>
+<body><header><a class="brand" href="/"><img src="/assets/Cosmic%20logo.png" alt="Cosmic"></a><span>World Engine</span></header>
+<main><h1>One world. Two perspectives.</h1><p class="intro">Recorded simulation and RF reconstruction, sharing the same moment.</p>
+<div class="views"><section><h2>Simulation reference</h2><div id="reference" class="viewport"></div></section><section><h2>RF reconstruction</h2><div id="rf" class="viewport"></div></section></div>
+<div class="toolbar"><button id="play" disabled>Play</button><input id="timeline" aria-label="Replay time" type="range" min="0" value="0" disabled><output id="time">Loading</output><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select><button id="reset">Reset view</button><button id="top">Top view</button></div>
+<p id="status" role="status">Preparing replay…</p><p class="note">Development preview · 180-second excerpt. Reference actors use recorded CARLA positions with representative meshes. RF actors use inferred positions; amber indicates a prediction. Drag either view to orbit, right-drag to pan, scroll or pinch to zoom.</p>
+<p class="privacy">Page visits notify Cosmic with visit time, approximate network location and browser details.</p>
+</main><script type="module" src="/assets/worldengine/page.js"></script></body></html>

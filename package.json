@@ -12,6 +12,7 @@
     "vercel": "^66.6.0"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.1"
+    "@neondatabase/serverless": "^1.2.1",
+    "nodemailer": "^10.6.2"
   }
 }
