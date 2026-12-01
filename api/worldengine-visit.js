@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import {ensureSessions,saveSession,sendInitial} from '../lib/worldengine-alerts.js';
 import {neon} from '@neondatabase/serverless';
 import {createHash} from 'node:crypto';
 
@@ -20,6 +20,7 @@ export default async function handler(req, res) {
     }
     if (typeof body === 'string') body = JSON.parse(body);
     if (JSON.stringify(body).length > 4096) return finish(413);
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.sessionId||'')||!Number.isSafeInteger(body.sequence)||body.sequence<1)return finish(400);
     const clean = value => String(value || 'Unavailable').slice(0, 500);
     const now = new Date();
     let zone = clean(body.timezone);
@@ -33,17 +34,8 @@ export default async function handler(req, res) {
     const key = createHash('sha256').update(String(req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'unknown')).digest('hex');
     const [limit] = await sql`INSERT INTO worldengine_alert_limits(key) VALUES (${key}) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN worldengine_alert_limits.started < now()-interval '1 minute' THEN 1 ELSE worldengine_alert_limits.attempts+1 END, started=CASE WHEN worldengine_alert_limits.started < now()-interval '1 minute' THEN now() ELSE worldengine_alert_limits.started END RETURNING attempts`;
     if(limit.attempts>20) return finish(429);
-    const transport = nodemailer.createTransport({
-      host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587),
-      secure: process.env.SMTP_SECURE === 'true', requireTLS: process.env.SMTP_SECURE !== 'true',
-      auth: {user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD},
-      connectionTimeout: 8000, socketTimeout: 10000
-    });
     const geo = ['city','country-region','country'].map(key => clean(req.headers['x-vercel-ip-'+key])).join(', ');
-    await transport.sendMail({
-      from: process.env.SMTP_FROM, to: 'alerts@cosmicperception.com',
-      subject: body.kind==='engagement'?'World engine engagement summary':'World engine page visit',
-      text: [
+    const text = [
         'Page: /worldengine', 'Session: '+clean(body.sessionId), 'Report: '+clean(body.reason), 'Session started (UTC, browser reported): '+clean(body.startedAt), 'UTC: '+now.toISOString(),
         'IST: '+now.toLocaleString('en-GB',{timeZone:'Asia/Kolkata'}),
         'Visitor local: '+local+' ('+zone+', browser reported)',
@@ -53,8 +45,10 @@ export default async function handler(req, res) {
         'Device: '+clean(body.device), 'Viewport: '+clean(body.viewport),
         'Language: '+clean(body.language), 'Referrer origin: '+clean(body.referrer),
         ...engagementLines(body.engagement)
-      ].join('\n')
-    });
+      ].join('\n');
+    await ensureSessions(sql);
+    await saveSession(sql,{id:body.sessionId,sequence:body.sequence,text,leaving:body.reason==='page left'});
+    await sendInitial(sql,body.sessionId);
     return finish(204);
   } catch (error) {
     console.error('World engine alert failed', error.code || 'unknown');

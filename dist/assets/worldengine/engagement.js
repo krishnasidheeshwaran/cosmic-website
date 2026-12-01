@@ -1,8 +1,12 @@
 // Per-visit cumulative summaries; no persistent cross-visit identifier.
-const started=performance.now(),startedAt=new Date().toISOString(),sessionId=crypto.randomUUID();
-let visibleStart=document.hidden?null:started,visibleMs=0,hiddenSent=false,sequence=0;
-const counts={play:0,pause:0,reset:0,top:0,truth_on:0,truth_off:0,speed_changes:0,tab_hides:0};
-const guide={shown:0,practiced:[],completed:false,skipped:0};
+let started,startedAt,sessionId,visibleStart,visibleMs,hiddenSent,hiddenAt,sequence,counts,guide;
+function startSession(){
+ started=performance.now();startedAt=new Date().toISOString();sessionId=crypto.randomUUID();
+ visibleStart=document.hidden?null:started;visibleMs=0;hiddenSent=false;hiddenAt=null;sequence=0;
+ counts={play:0,pause:0,reset:0,top:0,truth_on:0,truth_off:0,speed_changes:0,tab_hides:0};
+ guide={shown:0,practiced:[],completed:false,skipped:0};
+ report('visit');
+}
 function report(reason,beacon=false){
  const now=performance.now();
  const payload={kind:reason==='visit'?'visit':'engagement',sessionId,sequence:++sequence,reason,startedAt,
@@ -26,10 +30,10 @@ document.addEventListener('worldengine:guide',e=>{
  if(action==='skipped')guide.skipped++;
  if(action==='completed'){guide.completed=true;guide.practiced=[1,2,3,4,5];}
 });
-function hide(reason){if(hiddenSent)return;hiddenSent=true;if(visibleStart!==null){visibleMs+=performance.now()-visibleStart;visibleStart=null;}counts.tab_hides++;report(reason,true);}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hide('tab hidden');else{hiddenSent=false;visibleStart=performance.now();}});
-addEventListener('pagehide',()=>hide('page left'));
-addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden){hiddenSent=false;visibleStart=performance.now();}});
-// Long visits still produce a partial report if the browser later terminates abruptly.
-setInterval(()=>{if(!document.hidden)report('5-minute checkpoint');},300000);
-report('visit');
+function hide(reason){if(hiddenSent)return;hiddenSent=true;hiddenAt=performance.now();if(visibleStart!==null){visibleMs+=performance.now()-visibleStart;visibleStart=null;}counts.tab_hides++;report(reason,true);}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hide('tab hidden');else{if(hiddenAt!==null&&performance.now()-hiddenAt>=300000)startSession();else{hiddenSent=false;hiddenAt=null;visibleStart=performance.now();report('tab returned');}}});
+addEventListener('pagehide',()=>{hide('tab hidden');report('page left',true);});
+addEventListener('pageshow',e=>{if(e.persisted)startSession();});
+// Silent database checkpoints keep a visible session alive and preserve crash-recovery data.
+setInterval(()=>{if(!document.hidden)report('checkpoint');},30000);
+startSession();

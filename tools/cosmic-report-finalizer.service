@@ -1,0 +1,10 @@
+[Unit]
+Description=Finalize expired Cosmic website analytics sessions
+After=network-online.target
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/usr/bin/curl --config /home/ubuntu/.config/cosmic-report-finalizer.conf
+TimeoutStartSec=55
+NoNewPrivileges=true
+PrivateTmp=true

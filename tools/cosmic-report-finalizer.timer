@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for completed Cosmic website analytics sessions every minute
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=60
+AccuracySec=5
+Unit=cosmic-report-finalizer.service
+[Install]
+WantedBy=timers.target

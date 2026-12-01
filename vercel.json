@@ -10,6 +10,9 @@
     },
     "api/worldengine-render.js": {
       "maxDuration": 30
+    },
+    "api/worldengine-finalize.js": {
+      "maxDuration": 60
     }
   },
   "headers": [
