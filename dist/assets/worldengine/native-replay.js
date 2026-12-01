@@ -13,7 +13,7 @@ async function json(name){
 }
 let dirty=true,playing=false,index=0,displayIndex=0,elapsed=0,last=null,lastAttempt=0;
 try{
- const [world,truth,sketch]=await Promise.all([json('rf'),json('reference'),json('sketch')]);
+ const [world,truth,sketch]=await Promise.all([json('rf-600-v1'),json('reference-600-v1'),json('sketch')]);
  if(world.frames.some((f,i)=>f.frame!==truth.frames[i]?.frame))throw Error('Replay frame alignment failed');
  const headings=motionHeadings(world.frames);
  const duration=world.frames.at(-1).time_s-world.frames[0].time_s;
@@ -146,7 +146,7 @@ try{
     const timeout=setTimeout(()=>reject(Error('Camera connection timed out')),10000);
     pc.addEventListener('icegatheringstatechange',()=>{if(connection.iceGatheringState==='complete'){clearTimeout(timeout);resolve();}});
    });
-   const response=await fetch('/api/worldengine-render?action=offer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pc.localDescription),signal:AbortSignal.timeout(25000)});
+   const response=await fetch('/api/worldengine-render?action=offer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...pc.localDescription.toJSON(),replay:"600-v1"}),signal:AbortSignal.timeout(25000)});
    if(!response.ok)throw Error('Camera unavailable');
    await pc.setRemoteDescription(await response.json());
   }catch(error){$('status').textContent=error.message;reconnectTimer=setTimeout(connect,5000);}

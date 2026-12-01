@@ -4,7 +4,7 @@ The public /worldengine route uses the old Perception Engine world-view design. 
 
 ## Synchronization
 
-The recorded comparison covers 180 seconds and 361 saved RF frames. The native renderer reads the corresponding full poses.jsonl.gz records and restores all 46 recorded actors in a dedicated CARLA world. It checks the 27 evaluated actors' horizontal positions against audit.npz before serving requests. The audit uses elevated RF sensing points, so native actor height and rotation come from the original CARLA poses.
+The recorded comparison covers 600 seconds with 1,200 saved RF frames at 2 Hz plus an empty t=0 initialization frame. The native renderer reads the corresponding full poses.jsonl.gz records and restores all 46 recorded actors in a dedicated CARLA world. It checks the 27 evaluated actors' horizontal positions against audit.npz before serving requests. The audit uses elevated RF sensing points, so native actor height and rotation come from the original CARLA poses.
 
 Video now uses a persistent WebRTC connection at a target 15 FPS. HTTPS is used once for SDP negotiation through api/worldengine-render?action=offer. Camera and replay-index updates use an unordered data channel with absolute poses and monotonically increasing sequence numbers, so obsolete controls do not queue behind newer ones.
 
@@ -48,3 +48,11 @@ A local Chrome test measured approximately 14.4 decoded video frames per second 
 The compact page omits the recorded-environment banner, explanatory footer, elapsed-time label, visible connection status and Controls button. Four first-visit coach marks explain orbit, zoom, pan and manual Play. Desktop users can drag either pane, scroll, right-drag or hold WASD to pan the shared camera along the ground plane. Keyboard movement clears on blur or visibility change and ignores form controls. Touch instructions use one-finger orbit, pinch zoom and two-finger pan. Dismissal is remembered in localStorage (navigation-v2). The header reads AWS EC2 Live with a green pulse that respects reduced motion. The source remains a recorded replay streamed live from EC2. Hints sit to the right of the tracking legend on desktop and wrap on mobile. Desktop scene dimensions preserve the shared 16:9 projection while fitting available viewport height; mobile retains a naturally scrolling stacked layout.
 
 Verification: live WebRTC keyboard movement, all four guide steps, three desktop viewport sizes with no page overflow, and isolated mobile layout/touch-copy checks passed.
+
+## Full ten-minute replay (2026-12-01)
+
+`tools/build-full-worldengine-replay.py` builds the versioned `rf-600-v1.json.gz` and `reference-600-v1.json.gz` assets from the existing RF grid and frozen model. It reuses 1,122 archived probability frames and computes the 78 split-gap frames on CPU. It applies the existing selected settings (vehicle baseline; human association/support 0.3) causally across the entire sequence, without resetting at training/validation/development boundaries. No model fitting or RF simulation is performed. The RF artifact is sealed before loading actor truth for the separate evaluation overlay. At t=0 no RF measurement is available, so the inferred view starts empty and first updates at 0.5 s.
+
+Remote output: `/home/ubuntu/cosmic-data/FSD/worldengine-full-600-v1`. Source hashes and numerical guard provenance are in `tools/worldengine-600-provenance.json`. The original three-minute assets remain available. Full replay includes intervals used during model training and selection and is presentation data, not an independent test. Existing three-minute benchmark scores do not describe this new continuous stream.
+
+WebRTC offers identify the new replay as `600-v1`. The renderer maps legacy client indices to the original 420–600 s interval during deployment, avoiding silent frame mismatches. Camera and playback remain shared across simultaneous visitors. Native startup verifies all requested actor records and horizontal positions against the capture audit before serving.

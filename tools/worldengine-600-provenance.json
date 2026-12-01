@@ -1,0 +1,22 @@
+{
+  "frames": 1201,
+  "duration_s": 600,
+  "selection": {
+    "vehicle": "baseline",
+    "human": "a0.3_s0.3"
+  },
+  "archived_probability_frames": 1122,
+  "new_probability_frames": 78,
+  "numerical_check_max_difference_bound": 0.002,
+  "inputs": {
+    "/home/ubuntu/cosmic-data/FSD/learned-association-v1/frozen-training-cpu/training_predictions.npz": "64ec544494688c1ac70d3d815e4939533eb603fa88ccc344718fd17723a0e1ad",
+    "/home/ubuntu/cosmic-data/FSD/rf-learning-model-v1/rf_map/validation_predictions.npz": "e6b771e11953bd66dab752a781ead5540b2172c9529b5faa668dbe777b3e44f1",
+    "/home/ubuntu/cosmic-data/FSD/rf-learning-model-v1/rf_map/test_predictions.npz": "9942cb74a5d71ea9345c9d52eb4ad2c8a64caaa468d0e399045995de10d24c36",
+    "/home/ubuntu/cosmic-data/FSD/rf-learning-model-v1/rf_map/checkpoint.pt": "cbd15b5ffe2dcd7129f4f7445ba28c013b83320496c11d3b3cce725a06b31122",
+    "/home/ubuntu/cosmic-data/FSD/learned-association-v1/pilot/models.json": "f157698bb0bb2bace29e7236d1b987becf7d00371b1eea9209701167e1e69e1a",
+    "/home/ubuntu/cosmic-data/FSD/physics-world-v1/static-map-v2/motion-map.json": "80e1da6950b74c0740e3dd54aab1ef24a7771edd97d41a7f8f831c3596e45657",
+    "/home/ubuntu/cosmic-data/FSD/rf-learning-grid-v1/inputs.npz": "ca65c156791622b6ccf713428f5b2c155adfc88623d047e35fdddacfa3381ee0"
+  },
+  "rf_sha256": "60b7d1ed449998b300a8d4777ffb1b8eba33b19bf4023863cc836d2b4bb32149",
+  "reference_sha256": "bcc13b679a3eeea5c4a4e9a14067e0428a62fa00727c7665b1cd523074b321a9"
+}

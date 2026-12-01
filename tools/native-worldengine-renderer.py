@@ -19,13 +19,14 @@ from PIL import Image
 
 ROOT=Path('/home/ubuntu/cosmic-data/FSD')
 capture=ROOT/'full-city-rf-paths-20261126-v3/capture'
-rf=json.loads((ROOT/'learned-association-v1/classwise-final/viewer/world-state.json').read_text())
+rf=json.loads((ROOT/'worldengine-full-600-v1/world-state.json').read_text())
 wanted={f['frame'] for f in rf['frames']}
 records={}
 with gzip.open(capture/'poses.jsonl.gz','rt') as stream:
     for index,line in enumerate(stream):
         if index in wanted:
             records[index]=json.loads(line)['actors']
+assert set(records)==wanted, 'Missing native actor frames'
 with np.load(capture/'audit.npz') as truth:
     ids=truth['actor_ids']
     positions=truth['position_sionna_m']
@@ -195,6 +196,7 @@ async def offer(request):
     if len(peers)>=3:
         return web.json_response({'error':'Viewer limit reached'},status=503)
     params=await request.json()
+    full_replay=params.get('replay')=='600-v1'
     pc=RTCPeerConnection(RTCConfiguration(iceServers=[RTCIceServer(urls='stun:stun.l.google.com:19302')]))
     peers.add(pc)
     data_channels=[]
@@ -212,6 +214,7 @@ async def offer(request):
         if result is not None:
             if origin is not None and result.timestamp in track.metadata:
                 message=dict(type='frame',rtpTimestamp=(origin+result.timestamp)&0xffffffff,**track.metadata[result.timestamp])
+                if not full_replay:message['index']=message['index']-840 if message['index']>=840 else -1
                 for dc in data_channels:
                     if dc.readyState=='open' and dc.bufferedAmount<16000:
                         dc.send(json.dumps(message))
@@ -228,6 +231,9 @@ async def offer(request):
             try:
                 if not isinstance(value,str) or len(value)>4096:return
                 body=json.loads(value)
+                if not full_replay:
+                    if type(body.get('index')) is not int or not 0<=body['index']<=360:return
+                    body['index']+=840
                 if validate_control(body) and type(body.get('seq')) is int and body['seq']>last_control_sequence:
                     last_control_sequence=body['seq']
                     desired=body
