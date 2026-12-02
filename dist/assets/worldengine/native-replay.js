@@ -1,3 +1,4 @@
+import {manageVideoPlayback} from './video-playback.js';
 import * as THREE from './vendor/three.module.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {motionHeadings} from './motion-heading.mjs';
@@ -6,7 +7,7 @@ function connectionState(state){
  const indicator=$('connection-indicator');
  if(indicator.dataset.connection===state)return;
  indicator.dataset.connection=state;
- $('connection-label').textContent=state==='paused'?'AWS EC2 session paused':state==='live'?'AWS EC2 Live':state==='failed'?'AWS EC2 connection failed':'Connecting to AWS EC2';
+ $('connection-label').textContent=state==='awaiting-play'?'Tap to show CARLA':state==='paused'?'AWS EC2 session paused':state==='live'?'AWS EC2 Live':state==='failed'?'AWS EC2 connection failed':'Connecting to AWS EC2';
 }
 addEventListener('offline',()=>connectionState('failed'));
 async function json(name){
@@ -31,9 +32,13 @@ try{
  function viewChanged(){
   dirty=true;
   const distance=camera.position.distanceTo(controls[0].target);
-  const kind=previousView.target.distanceToSquared(controls[0].target)>1e-8?'pan':Math.abs(distance-previousView.distance)>1e-6?'zoom':'orbit';
+  // Two-finger dolly/pan can change both target and camera distance in one update.
+  const kinds=[];
+  if(previousView.target.distanceToSquared(controls[0].target)>1e-8)kinds.push('pan');
+  if(Math.abs(distance-previousView.distance)>1e-6)kinds.push('zoom');
+  if(!kinds.length)kinds.push('orbit');
   previousView.target.copy(controls[0].target);previousView.distance=distance;
-  document.dispatchEvent(new CustomEvent('worldengine:view-change',{detail:{kind}}));
+  document.dispatchEvent(new CustomEvent('worldengine:view-change',{detail:{kind:kinds[0],kinds}}));
  }
  for(const control of controls){control.enableDamping=false;control.minPolarAngle=Math.PI/180;control.minDistance=4;control.maxDistance=450;control.maxPolarAngle=Math.PI*.48;control.addEventListener('change',viewChanged);}
  const panKeys=new Set();
@@ -102,8 +107,14 @@ try{
 
  const video=$('camera-video');
  let pc,dc,serial=0,reconnectTimer,disposed=false,currentRtp=null,matched=0,lastPresentedAt=0,connectedAt=0,backgroundTimer,hiddenAt=null;
+ const playback=manageVideoPlayback(video,$('camera-start'),{
+  waiting(){connectionState('awaiting-play');$('play').disabled=true;$('timeline').disabled=true;playing=false;$('play').textContent='Play';},
+  resuming(){lastPresentedAt=performance.now();if($('connection-indicator').dataset.connection==='awaiting-play')connectionState('connecting');},
+  failed(){ $('camera-message').textContent='Video playback could not start. Tap to retry.';$('camera-message').hidden=false; }
+ });
  const metadata=new Map();
  function applyMetadata(message){
+  if(video.paused||video.readyState<2)return;
   if(!Number.isInteger(message.index)||!world.frames[message.index])return;
   const pose=message.camera,yaw=pose.yaw*Math.PI/180,pitch=pose.pitch*Math.PI/180;
   displayed.position.set(pose.position[0],-pose.position[1],pose.position[2]);
@@ -134,9 +145,9 @@ try{
   if(document.hidden){reconnectTimer=setTimeout(connect,3000);return;}
   clearTimeout(reconnectTimer);
   const previous=pc;pc=null;if(previous)await previous.close();
-  metadata.clear();currentRtp=null;lastPresentedAt=0;connectedAt=0;
+  playback.reset();$('play').disabled=true;$('timeline').disabled=true;metadata.clear();currentRtp=null;lastPresentedAt=0;connectedAt=0;
   if($('connection-indicator').dataset.connection!=='failed')connectionState('connecting');
-  $('status').textContent='Connecting WebRTC camera';
+  $('status').textContent='Connecting WebRTC camera';$('camera-message').textContent='Connecting to CARLA...';$('camera-message').hidden=false;
   pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
   const connection=pc;
   pc.addTransceiver('video',{direction:'recvonly'});
@@ -150,7 +161,7 @@ try{
    while(metadata.size>120)metadata.delete(metadata.keys().next().value);
    if(message.rtpTimestamp===currentRtp)applyMetadata(message);
   };
-  pc.ontrack=e=>{if(pc!==connection)return;video.srcObject=new MediaStream([e.track]);video.play().catch(()=>{});};
+  pc.ontrack=e=>{if(pc!==connection)return;video.srcObject=new MediaStream([e.track]);playback.start();};
   pc.onconnectionstatechange=()=>{
    if(pc!==connection||disposed)return;
    if(pc.connectionState==='connected')connectedAt=performance.now();
@@ -186,19 +197,20 @@ try{
    // Browsers suspend video callbacks in hidden tabs. Allow fresh frames to arrive.
    lastPresentedAt=performance.now();
    if(expired||!pc||['closed','failed','disconnected'].includes(pc.connectionState))connect();
-   else{sendState();video.play().catch(()=>{});}
+   else{sendState();playback.start();}
   }
  });
  const streamWatchdog=setInterval(()=>{
   if(disposed||document.hidden)return;
   if(pc&&['failed','disconnected','closed'].includes(pc.connectionState)){connectionState('failed');connect();return;}
   if(pc?.connectionState!=='connected')return;
+  if(video.paused){playback.prompt();return;}
   if(connectedAt&&performance.now()-(lastPresentedAt||connectedAt)>8000){
    connectionState('failed');$('camera-message').textContent='Video connection interrupted. Reconnecting…';$('camera-message').hidden=false;connect();
   }
  },2000);
- window.addEventListener('pagehide',()=>{clearInterval(streamWatchdog);clearTimeout(backgroundTimer);disposed=true;clearTimeout(reconnectTimer);pc?.close();});
- reset();
+ window.addEventListener('pagehide',()=>{clearInterval(streamWatchdog);playback.dispose();clearTimeout(backgroundTimer);disposed=true;clearTimeout(reconnectTimer);pc?.close();});
+ reset();$('rf').dataset.loaded='true';
  function tick(now){
   if(last!==null&&!document.hidden)keyboardPan(Math.min((now-last)/1000,.05));
   if(playing&&last!==null&&!document.hidden){
@@ -214,4 +226,4 @@ try{
  }
  requestAnimationFrame(tick);
  connect();
-}catch(error){connectionState('failed');$('status').textContent=error.message;console.error(error);}
+}catch(error){connectionState('failed');$('status').textContent=error.message;$('camera-message').textContent='Unable to load the world views. Please reload to retry.';$('camera-message').hidden=false;console.error(error);}

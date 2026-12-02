@@ -1,9 +1,10 @@
 // Per-visit cumulative summaries; no persistent cross-visit identifier.
-let started,startedAt,sessionId,visibleStart,visibleMs,hiddenSent,hiddenAt,sequence,counts,guide;
+let started,startedAt,sessionId,visibleStart,visibleMs,hiddenSent,hiddenAt,sequence,counts,guide,loading;
 function startSession(){
  started=performance.now();startedAt=new Date().toISOString();sessionId=crypto.randomUUID();
  visibleStart=document.hidden?null:started;visibleMs=0;hiddenSent=false;hiddenAt=null;sequence=0;
  counts={play:0,pause:0,reset:0,top:0,truth_on:0,truth_off:0,speed_changes:0,tab_hides:0};
+ loading={rf_loaded:document.getElementById('rf').dataset.loaded==='true',carla_displayed:false,carla_first_frame_s:null,autoplay_blocked:false,last_connection:document.getElementById('connection-indicator').dataset.connection||'connecting',connection_failures:0};
  guide={shown:0,practiced:[],completed:false,skipped:0};
  report('visit');
 }
@@ -11,7 +12,7 @@ function report(reason,beacon=false){
  const now=performance.now();
  const payload={kind:reason==='visit'?'visit':'engagement',sessionId,sequence:++sequence,reason,startedAt,
  timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,device:/Mobi|Android/i.test(navigator.userAgent)?'mobile':'desktop or tablet',viewport:innerWidth+' × '+innerHeight,language:navigator.language,referrer:document.referrer?new URL(document.referrer).origin:'',
- engagement:{elapsed_s:Math.round((now-started)/1000),visible_s:Math.round((visibleMs+(visibleStart===null?0:now-visibleStart))/1000),counts,guide,truth_enabled:document.getElementById('truth').checked,speed:document.getElementById('speed').value}};
+ engagement:{elapsed_s:Math.round((now-started)/1000),visible_s:Math.round((visibleMs+(visibleStart===null?0:now-visibleStart))/1000),counts,guide,loading,truth_enabled:document.getElementById('truth').checked,speed:document.getElementById('speed').value}};
  const body=JSON.stringify(payload);
  if(beacon&&navigator.sendBeacon?.('/api/worldengine-visit',new Blob([body],{type:'application/json'})))return;
  fetch('/api/worldengine-visit',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true}).catch(()=>{});
@@ -37,3 +38,13 @@ addEventListener('pageshow',e=>{if(e.persisted)startSession();});
 // Silent database checkpoints keep a visible session alive and preserve crash-recovery data.
 setInterval(()=>{if(!document.hidden)report('checkpoint');},30000);
 startSession();
+
+const connection=document.getElementById('connection-indicator');
+new MutationObserver(()=>{
+ const state=connection.dataset.connection;
+ loading.last_connection=state;
+ if(state==='awaiting-play')loading.autoplay_blocked=true;
+ if(state==='failed')loading.connection_failures++;
+ if(state==='live'&&!loading.carla_displayed){loading.carla_displayed=true;loading.carla_first_frame_s=Math.round((performance.now()-started)/100)/10;}
+}).observe(connection,{attributes:true,attributeFilter:['data-connection']});
+new MutationObserver(()=>{loading.rf_loaded=document.getElementById('rf').dataset.loaded==='true';}).observe(document.getElementById('rf'),{attributes:true,attributeFilter:['data-loaded']});

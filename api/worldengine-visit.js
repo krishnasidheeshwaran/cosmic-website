@@ -59,10 +59,18 @@ export default async function handler(req, res) {
 export function engagementLines(data) {
   if (!data || typeof data !== 'object') return [];
   const number = x => Number.isFinite(Number(x)) ? Math.max(0, Math.min(31536000, Math.round(Number(x)))) : 0;
-  const c = data.counts || {}, g = data.guide || {};
+  const c = data.counts || {}, g = data.guide || {}, l=data.loading;
+  const loadLines=l?[
+   'RF world loaded: '+(l.rf_loaded?'Yes':'No'),
+   'CARLA synchronized frame displayed: '+(l.carla_displayed?'Yes':'No'),
+   'Time to first CARLA frame: '+(l.carla_first_frame_s===null?'Not observed':number(l.carla_first_frame_s)+' seconds'),
+   'Video playback blocked/paused: '+(l.autoplay_blocked?'Yes':'No'),
+   'Last connection state: '+String(l.last_connection||'unknown').slice(0,40)+'; failures: '+number(l.connection_failures)
+  ]:['Load diagnostics: unavailable in this client version'];
   const steps = Array.isArray(g.practiced) ? new Set(g.practiced.filter(x => [1,2,3,4,5].includes(x))).size : 0;
   return [
     '', 'Cumulative engagement for this session (browser reported; do not add reports together):',
+    ...loadLines,
     'Total elapsed: '+number(data.elapsed_s)+' seconds',
     'Visible-tab time: '+number(data.visible_s)+' seconds (not a guarantee of attention)',
     'Walkthrough completed: '+(g.completed===true?'Yes - 5/5':'No - '+steps+'/5'),
